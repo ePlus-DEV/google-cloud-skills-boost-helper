@@ -84,11 +84,14 @@ describe("UIComponents", () => {
     const element = await UIComponents.createSolutionElement(null);
     document.body.appendChild(element);
 
-    const configuredButton =
-      element.querySelector<HTMLElement>("#configured-search-btn")!;
-    const eplusButton = element.querySelector<HTMLElement>("#eplus-search-btn")!;
-    const youtubeButton =
-      element.querySelector<HTMLElement>("#youtube-search-btn")!;
+    const configuredButton = element.querySelector<HTMLElement>(
+      "#configured-search-btn",
+    )!;
+    const eplusButton =
+      element.querySelector<HTMLElement>("#eplus-search-btn")!;
+    const youtubeButton = element.querySelector<HTMLElement>(
+      "#youtube-search-btn",
+    )!;
 
     expect(configuredButton.textContent?.trim()).toBe("labDuckDuckGoSearch");
 
@@ -135,14 +138,17 @@ describe("UIComponents", () => {
     document.body.appendChild(lightContainer);
     document.body.appendChild(drawerHost);
 
-    const lightConfiguredButton =
-      lightContainer.querySelector<HTMLElement>("#configured-search-btn")!;
-    const shadowConfiguredButton =
-      shadowContainer.querySelector<HTMLElement>("#configured-search-btn")!;
+    const lightConfiguredButton = lightContainer.querySelector<HTMLElement>(
+      "#configured-search-btn",
+    )!;
+    const shadowConfiguredButton = shadowContainer.querySelector<HTMLElement>(
+      "#configured-search-btn",
+    )!;
     const shadowEplusButton =
       shadowContainer.querySelector<HTMLElement>("#eplus-search-btn")!;
-    const shadowYoutubeButton =
-      shadowContainer.querySelector<HTMLElement>("#youtube-search-btn")!;
+    const shadowYoutubeButton = shadowContainer.querySelector<HTMLElement>(
+      "#youtube-search-btn",
+    )!;
 
     expect(lightConfiguredButton.style.display).toBe("none");
     expect(shadowEplusButton.style.display).toBe("none");

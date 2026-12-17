@@ -75,7 +75,11 @@ export default defineContentScript({
     handleContentRouteUpdate();
 
     window.addEventListener("popstate", handleContentRouteUpdate);
-    ctx.addEventListener(window, "wxt:locationchange", handleContentRouteUpdate);
+    ctx.addEventListener(
+      window,
+      "wxt:locationchange",
+      handleContentRouteUpdate,
+    );
     ctx.onInvalidated(() => {
       window.removeEventListener("popstate", handleContentRouteUpdate);
       LabService.cleanupActiveResources();

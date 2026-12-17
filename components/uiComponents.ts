@@ -474,7 +474,9 @@ const UIComponents = {
       );
 
       if (publicProfileElement) {
-        document.querySelectorAll("#clipboard").forEach((node) => node.remove());
+        document
+          .querySelectorAll("#clipboard")
+          .forEach((node) => node.remove());
         const infobox = document.createElement("ql-infobox");
         infobox.id = "clipboard";
         infobox.className = "l-mtl";
@@ -488,7 +490,9 @@ const UIComponents = {
         clearTimeout(activeClipboardTimer);
       }
       activeClipboardTimer = setTimeout(() => {
-        document.querySelectorAll("#clipboard").forEach((node) => node.remove());
+        document
+          .querySelectorAll("#clipboard")
+          .forEach((node) => node.remove());
         activeClipboardTimer = null;
       }, 4000);
     } catch (err) {

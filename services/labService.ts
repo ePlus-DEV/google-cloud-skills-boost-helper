@@ -240,13 +240,16 @@ const LabService = {
     activeDrawerInterval = interval;
 
     // Clear interval after 30 minutes just to be safe with memory
-    activeDrawerTimeout = setTimeout(() => {
-      clearInterval(interval);
-      if (activeDrawerInterval === interval) {
-        activeDrawerInterval = null;
-      }
-      activeDrawerTimeout = null;
-    }, 30 * 60 * 1000);
+    activeDrawerTimeout = setTimeout(
+      () => {
+        clearInterval(interval);
+        if (activeDrawerInterval === interval) {
+          activeDrawerInterval = null;
+        }
+        activeDrawerTimeout = null;
+      },
+      30 * 60 * 1000,
+    );
   },
 
   /**

@@ -66,9 +66,9 @@ describe("ProfileService", () => {
       ProfileService.setupPublicProfileCopyButton();
       ProfileService.setupPublicProfileCopyButton();
 
-      expect(
-        document.querySelectorAll(".eplus-profile-copy-btn"),
-      ).toHaveLength(1);
+      expect(document.querySelectorAll(".eplus-profile-copy-btn")).toHaveLength(
+        1,
+      );
     });
   });
 
