@@ -1,9 +1,6 @@
 import type { BadgeData } from "../types";
 import PopupUIService from "./popupUIService";
-import {
-  escapeHtmlContent,
-  sanitizeProfileImageUrl,
-} from "../utils/domUtils";
+import { escapeHtmlContent, sanitizeProfileImageUrl } from "../utils/domUtils";
 
 /**
  * Service to handle badge rendering and pagination

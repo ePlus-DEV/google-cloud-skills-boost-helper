@@ -176,10 +176,7 @@ describe("SearchService.findBestMatchUrl - extended", () => {
         datePublished: "",
       },
     ];
-    const result = SearchService.findBestMatchUrl(
-      posts,
-      "Intro Lab - GSP12",
-    );
+    const result = SearchService.findBestMatchUrl(posts, "Intro Lab - GSP12");
     expect(result).toBeNull();
   });
 

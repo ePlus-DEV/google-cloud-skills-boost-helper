@@ -704,7 +704,8 @@ describe("AccountService validation and import hardening", () => {
           id: "dup",
           name: "Duplicate",
           nickname: "Synced Nick",
-          profileUrl: "https://www.cloudskillsboost.google/public_profiles/abc123",
+          profileUrl:
+            "https://www.cloudskillsboost.google/public_profiles/abc123",
         },
       },
     });

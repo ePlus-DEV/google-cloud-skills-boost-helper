@@ -69,10 +69,7 @@ function updateInputState(
   setButtonState(button, isValid);
 }
 
-function setBusyState(
-  button: HTMLButtonElement,
-  helper: HTMLElement,
-): void {
+function setBusyState(button: HTMLButtonElement, helper: HTMLElement): void {
   setButtonState(button, true, true);
   helper.textContent = getMessage("labelAdding");
   helper.className = "mt-2 text-xs text-indigo-700";

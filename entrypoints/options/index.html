@@ -1,811 +1,1229 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title data-i18n="optionsPageTitle">
+      Options - Google Cloud Skills Boost Helper
+    </title>
+    <link rel="stylesheet" href="~/assets/tailwind.css" />
+    <link rel="stylesheet" href="~/assets/markdown.css" />
+    <link rel="stylesheet" href="~/assets/options.css" />
+    <link rel="stylesheet" href="~/assets/account-switcher.css" />
+    <link rel="stylesheet" href="~/assets/intro-custom.css" />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free/css/all.min.css"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/intro.js@8.3.2/introjs.css"
+    />
+    <style>
+      /* Global cursor pointer for all buttons */
+      button {
+        cursor: pointer;
+      }
 
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="color-scheme" content="light dark" />
-  <title data-i18n="optionsPageTitle">Options - Google Cloud Skills Boost Helper</title>
-  <link rel="stylesheet" href="~/assets/tailwind.css" />
-  <link rel="stylesheet" href="~/assets/markdown.css" />
-  <link rel="stylesheet" href="~/assets/options.css" />
-  <link rel="stylesheet" href="~/assets/account-switcher.css" />
-  <link rel="stylesheet" href="~/assets/intro-custom.css" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free/css/all.min.css" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/intro.js@8.3.2/introjs.css" />
-  <style>
-    /* Global cursor pointer for all buttons */
-    button {
-      cursor: pointer;
-    }
+      button:disabled {
+        cursor: not-allowed;
+      }
+    </style>
+  </head>
 
-    button:disabled {
-      cursor: not-allowed;
-    }
-  </style>
-</head>
-
-<body>
-  <div id="options-page-shell"
-    class="flex flex-col p-4 w-full max-w-4xl mx-auto min-h-screen justify-center bg-gradient-to-br from-purple-100 to-indigo-50">
-    <div id="options-hero"
-      class="text-center mb-8 bg-gradient-to-r from-purple-400 to-indigo-600 p-4 sm:p-8 rounded-lg shadow-lg relative border border-indigo-300">
-      <h3 class="text-2xl sm:text-4xl font-bold text-white inline-block relative">
-        Google Cloud Skills Boost - Helper
-        <span
-          class="absolute top-0 right-[-40px] sm:right-[-60px] text-xs sm:text-sm font-medium text-white bg-indigo-800 px-2 py-1 sm:px-3 sm:py-1 rounded-full shadow-md animate-pulse"
-          id="version-number">v1.0.0</span>
-      </h3>
-      <p class="text-white mt-4 text-sm sm:text-lg leading-relaxed" data-i18n="extDescription">
-        Take your Google Cloud Skills Boost experience to the next level
-        with our powerful and intuitive browser extension.
-      </p>
-      <div class="mt-4 flex justify-center">
-        <button id="start-tour-btn"
-          class="bg-gradient-to-r from-yellow-400 to-orange-500 hover:from-yellow-500 hover:to-orange-600 text-white font-semibold px-4 py-2 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 text-sm flex items-center gap-2">
-          <i class="fa-solid fa-play text-sm"></i>
-          <span data-i18n="tourStartButton">User Guide</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Important Notice/Announcement -->
-    <div id="markdown-container"
-      class="bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 border border-blue-200 rounded-lg p-6 shadow-md hover:shadow-lg transition-all duration-200">
-      <div class="flex items-start space-x-4">
-        <div class="bg-blue-500 p-3 rounded-lg shadow-sm">
-          <i class="fa-solid fa-bullhorn text-white text-lg"></i>
-        </div>
-        <div class="flex-1">
-          <h4 class="text-lg font-bold text-gray-800 mb-2">
-            <i class="fa-solid fa-info-circle mr-2 text-blue-600"></i>
-            <span data-i18n="announcementTitle">Important Announcement</span>
-          </h4>
-          <div id="markdown-content-wrapper" class="relative">
-            <div class="prose prose-sm max-w-none markdown-content markdown-collapsible is-collapsed"
-              id="markdown-content-collapsible" style="overflow: hidden; max-height: 500px;">
-              <!-- Markdown content will be loaded here -->
-            </div>
-            <div class="flex justify-center">
-              <button id="markdown-toggle-btn"
-                class="markdown-toggle-button mt-4 text-sm font-semibold inline-flex items-center">
-                <span id="markdown-toggle-text" data-i18n="markdownShowMore">Show more</span>
-                <i id="markdown-toggle-icon"
-                  class="fa-solid fa-chevron-down ml-2 text-xs transition-transform duration-300"></i>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div id="options-sections" class="mt-4 space-y-4">
-      <!-- BEGIN - Settings -->
-
-      <!-- Account Management Card (moved to top) -->
-      <div class="bg-gradient-to-r from-white to-indigo-50 shadow-lg rounded-lg p-6 border border-indigo-200"
-        data-intro="This is your account management area. You can add, edit and manage multiple Google Cloud Skills Boost accounts here."
-        data-step="1">
-        <h4 class="text-xl font-semibold text-gray-800 mb-2">
-          <i class="fa-solid fa-user-group mr-2 text-indigo-600"></i>
-          <span data-i18n="accountsCardTitle">Account Management & Arcade Points Calculator</span>
-        </h4>
-        <p class="text-gray-500 text-sm mb-4" data-i18n="accountsCardSubtitle">Manage multiple accounts and calculate
-          arcade points.</p>
-
-        <!-- Account Management Section -->
-        <div class="mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
-          <div class="mb-3">
-            <div class="flex justify-between items-center mb-3">
-              <h5 class="text-lg font-medium text-gray-700">
-                <i class="fa-solid fa-users mr-2 text-purple-600"></i>
-                <span data-i18n="accountsTitle">Your Accounts</span>
-              </h5>
-              <button id="add-account-btn"
-                class="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white font-semibold px-3 py-2 rounded-lg shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer"
-                data-intro="Click this button to add a new account. This is the first step to start using the extension."
-                data-step="2">
-                <div class="flex items-center justify-center gap-2">
-                  <i class="fa-solid fa-user-plus text-sm"></i>
-                  <span class="text-sm" data-i18n="labelAddAccount">Add Account</span>
-                </div>
-              </button>
-            </div>
-
-            <!-- Accounts List -->
-            <div id="accounts-list" class="space-y-3"
-              data-intro="Account list will be displayed here. You can switch between accounts, update data, and manage them."
-              data-step="3">
-              <!-- Account items will be dynamically inserted here -->
-              <div id="no-accounts-message" class="text-center py-8 text-gray-500">
-                <i class="fa-solid fa-user-plus text-4xl mb-3 opacity-50"></i>
-                <p class="text-lg" data-i18n="noAccountsYet">No accounts yet</p>
-                <p class="text-sm" data-i18n="addAccountFirst">Add your first account!</p>
-              </div>
-            </div>
-          </div>
-
-          <!-- Action Buttons Section -->
-          <div class="space-y-4">
-            <!-- Data Management -->
-            <div class="bg-gray-50 rounded-lg border border-gray-200">
-              <button id="toggle-data-management"
-                class="w-full flex items-center justify-between p-3 hover:bg-gray-100 transition-colors duration-200 cursor-pointer">
-                <div class="flex items-center">
-                  <div class="bg-gray-100 p-1.5 rounded-md mr-2">
-                    <i class="fa-solid fa-database text-gray-600 text-sm"></i>
-                  </div>
-                  <div class="text-left">
-                    <h6 class="font-semibold text-gray-800 text-sm" data-i18n="dataManagementTitle">Data Management</h6>
-                    <p class="text-xs text-gray-600" data-i18n="dataManagementSubtitle">Backup and restore</p>
-                  </div>
-                </div>
-                <i id="data-management-chevron"
-                  class="fa-solid fa-chevron-down text-gray-400 text-sm transition-transform duration-200"></i>
-              </button>
-
-              <div id="data-management-content" class="hidden border-t border-gray-200 p-3">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <button id="export-accounts-btn"
-                    class="bg-blue-500 hover:bg-blue-600 text-white font-medium px-3 py-2 rounded-md shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer">
-                    <div class="flex items-center justify-center gap-1">
-                      <i class="fa-solid fa-download text-xs"></i>
-                      <span class="text-xs" data-i18n="exportData">Export Data</span>
-                    </div>
-                  </button>
-
-                  <button id="import-accounts-btn"
-                    class="bg-orange-500 hover:bg-orange-600 text-white font-medium px-3 py-2 rounded-md shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer">
-                    <div class="flex items-center justify-center gap-1">
-                      <i class="fa-solid fa-upload text-xs"></i>
-                      <span class="text-xs" data-i18n="importData">Import Data</span>
-                    </div>
-                  </button>
-                </div>
-
-                <!-- Export Personal Data -->
-                <div class="mt-2 border-t border-gray-100 pt-2">
-                  <p class="text-xs text-gray-500 mb-2 font-medium">
-                    <i class="fa-solid fa-file-export mr-1"></i>
-                    <span data-i18n="exportDataTitle">Export Personal Data</span>
-                  </p>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <button id="export-arcade-json-btn"
-                      class="bg-indigo-500 hover:bg-indigo-600 text-white font-medium px-3 py-2 rounded-md shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer">
-                      <div class="flex items-center justify-center gap-1">
-                        <i class="fa-solid fa-file-code text-xs"></i>
-                        <span class="text-xs" data-i18n="exportJSON">Export JSON</span>
-                      </div>
-                    </button>
-
-                    <button id="export-badges-csv-btn"
-                      class="bg-teal-500 hover:bg-teal-600 text-white font-medium px-3 py-2 rounded-md shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer">
-                      <div class="flex items-center justify-center gap-1">
-                        <i class="fa-solid fa-file-csv text-xs"></i>
-                        <span class="text-xs" data-i18n="exportCSV">Export CSV</span>
-                      </div>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div id="account-error-message"
-          class="hidden bg-gradient-to-r from-red-400 to-red-600 border border-red-500 text-white px-4 py-3 rounded mb-4"
-          role="alert">
-          <strong class="font-bold" data-i18n="errorPrefix">Error:</strong>
-          <span class="block sm:inline" data-i18n="accountErrorFallback">Something went wrong. Please try again.</span>
-        </div>
-        <div id="account-success-message"
-          class="hidden bg-gradient-to-r from-green-400 to-green-600 border border-green-500 text-white px-4 py-3 rounded mb-4"
-          role="alert">
-          <strong class="font-bold" data-i18n="successPrefix">Success:</strong>
-          <span class="block sm:inline" data-i18n="accountSuccessFallback">Your action was successful!</span>
-        </div>
-      </div>
-
-      <!-- Search Feature Card -->
+  <body>
+    <div
+      id="options-page-shell"
+      class="flex flex-col p-4 w-full max-w-4xl mx-auto min-h-screen justify-center bg-gradient-to-br from-purple-100 to-indigo-50"
+    >
       <div
-        class="bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 border border-blue-200 rounded-lg p-6 shadow-md hover:shadow-lg transition-all duration-200">
-        <div class="flex items-center justify-between">
-          <div class="flex items-start space-x-4">
-            <div class="bg-blue-500 p-3 rounded-lg shadow-sm">
-              <i class="fa-solid fa-search text-white text-lg"></i>
-            </div>
-            <div>
-              <h4 class="text-lg font-bold text-gray-800 mb-2" data-i18n="labelEnableSearchFeature">
-                <i class="fa-solid fa-globe mr-2 text-blue-600"></i>
-                Enable Search Feature
-              </h4>
-              <p class="text-gray-600 text-sm leading-relaxed" data-i18n="descriptionEnableSearchFeature">
-                Show Google Search and YouTube buttons when no solution is found.
-                <br><span class="text-blue-700 font-medium" data-i18n="searchFeatureTip">Helps you find answers
-                  faster!</span>
-              </p>
-              <div class="mt-3 flex items-center space-x-4">
-                <span
-                  class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                  <i class="fa-solid fa-bolt mr-1"></i>
-                  <span data-i18n="quickSearch">Quick Search</span>
-                </span>
-                <span
-                  class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                  <i class="fa-brands fa-youtube mr-1"></i>
-                  <span data-i18n="youtubeResults">YouTube Results</span>
-                </span>
-              </div>
-              <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-                <div>
-                  <label for="preferred-search-engine" class="block text-sm font-medium text-gray-700 mb-2">Preferred
-                    search engine</label>
-                  <select id="preferred-search-engine"
-                    class="mt-1 block w-full max-w-xs pl-3 pr-10 py-2 text-base border border-transparent bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-blue-400 sm:text-sm rounded-full">
-                    <option value="google">Google</option>
-                    <option value="bing">Bing</option>
-                    <option value="yandex">Yandex</option>
-                    <option value="brave">Brave</option>
-                    <option value="duckduckgo">DuckDuckGo</option>
-                    <option value="baidu">Baidu</option>
-                    <option value="yahoo">Yahoo! Search</option>
-                    <option value="coccoc">Cốc Cốc</option>
-                  </select>
-                </div>
-                <div></div>
-              </div>
-            </div>
-          </div>
-          <div class="flex flex-col items-end space-y-3">
-            <div class="flex items-center space-x-3">
-              <label class="relative inline-flex items-center cursor-pointer">
-                <input type="checkbox" id="search-feature-toggle" class="sr-only peer" checked />
-                <div
-                  class="w-14 h-8 bg-gray-200 rounded-full peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-300 transition-colors duration-200 peer-checked:bg-blue-600">
-                </div>
-                <div
-                  class="absolute left-1 top-1 w-6 h-6 bg-white rounded-full shadow transform transition-transform duration-200 peer-checked:translate-x-6">
-                </div>
-              </label>
-              <span id="search-feature-status" class="text-sm font-medium text-gray-700">Enabled</span>
-            </div>
-
-            <div class="flex items-center space-x-3">
-              <div class="text-right">
-                <div class="text-sm font-medium text-gray-800" data-i18n="labEplusSearch"></div>
-                <div class="text-xs text-gray-500" data-i18n="descriptionEnableEplusSearch"></div>
-              </div>
-              <label class="relative inline-flex items-center cursor-pointer">
-                <input type="checkbox" id="enable-eplus-search" class="sr-only peer" checked />
-                <div
-                  class="w-14 h-8 bg-gray-200 rounded-full peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-300 transition-colors duration-200 peer-checked:bg-green-600">
-                </div>
-                <div
-                  class="absolute left-1 top-1 w-6 h-6 bg-white rounded-full shadow transform transition-transform duration-200 peer-checked:translate-x-6">
-                </div>
-              </label>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Badge Display Card -->
-      <div
-        class="bg-gradient-to-br from-white to-gray-50 border border-gray-200 rounded-lg p-6 shadow-md hover:shadow-lg transition-all duration-200">
-        <div class="flex items-center justify-between">
-          <div class="flex items-start space-x-4">
-            <div class="bg-gray-100 p-3 rounded-lg shadow-sm">
-              <i class="fa-solid fa-bell text-gray-600 text-lg"></i>
-            </div>
-            <div>
-              <h4 class="text-lg font-bold text-gray-800 mb-2" data-i18n="labelShowBadge">
-                <i class="fa-solid fa-bell mr-2 text-gray-600"></i>
-                Show badge on extension icon
-              </h4>
-              <p class="text-gray-600 text-sm leading-relaxed" data-i18n="descriptionShowBadge">
-                Toggle whether the extension shows the total points on the browser toolbar icon.
-              </p>
-              <p class="text-xs text-gray-500 mt-2" data-i18n="badgeToolbarNote">
-                When enabled, the extension will update the toolbar badge with your total points (includes facilitator
-                bonus when active).
-              </p>
-            </div>
-          </div>
-
-          <div class="flex items-center space-x-4">
-            <!-- Redesigned switch with status label -->
-            <div class="flex items-center space-x-3">
-              <label class="relative inline-flex items-center cursor-pointer">
-                <input type="checkbox" id="badge-display-toggle" class="sr-only peer" checked />
-                <div
-                  class="w-14 h-8 bg-gray-200 rounded-full peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-300 transition-colors duration-200 peer-checked:bg-orange-500">
-                </div>
-                <div
-                  class="absolute left-1 top-1 w-6 h-6 bg-white rounded-full shadow transform transition-transform duration-200 peer-checked:translate-x-6">
-                </div>
-              </label>
-              <span id="badge-display-status" class="text-sm font-medium text-gray-700">Enabled</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- My Badges Card -->
-      <div
-        class="bg-gradient-to-br from-yellow-50 via-orange-50 to-red-50 border border-yellow-200 rounded-lg p-6 shadow-md hover:shadow-lg transition-all duration-200">
-        <div class="flex items-center justify-between">
-          <div class="flex items-start space-x-4">
-            <div class="bg-gradient-to-br from-yellow-500 to-orange-600 p-3 rounded-lg shadow-sm">
-              <i class="fa-solid fa-trophy text-white text-lg"></i>
-            </div>
-            <div>
-              <h4 class="text-lg font-bold text-gray-800 mb-2">
-                <i class="fa-solid fa-medal mr-2 text-yellow-600"></i>
-                My Badges
-              </h4>
-              <p class="text-gray-600 text-sm leading-relaxed">
-                <span data-i18n="badgeViewDescription">View all your earned badges and achievements.</span>
-                <br><span class="text-orange-700 font-medium" data-i18n="badgeTrackProgress">Track your learning
-                  progress!</span>
-              </p>
-              <div class="mt-3 flex items-center space-x-4">
-                <span
-                  class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
-                  <i class="fa-solid fa-star mr-1"></i>
-                  <span data-i18n="labelAchievements">Achievements</span>
-                </span>
-                <span
-                  class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
-                  <i class="fa-solid fa-chart-line mr-1"></i>
-                  <span data-i18n="labelProgress">Progress</span>
-                </span>
-              </div>
-            </div>
-          </div>
-          <div class="flex flex-col items-center space-y-2">
-            <a href="https://www.skills.google/profile/badges" target="_blank" rel="noopener noreferrer"
-              class="bg-gradient-to-r from-yellow-500 to-orange-600 hover:from-yellow-600 hover:to-orange-700 text-white font-semibold px-4 py-2 rounded-lg shadow-sm hover:shadow-md transition-all duration-200 text-sm flex items-center gap-2">
-              <i class="fa-solid fa-external-link-alt text-xs"></i>
-              <span data-i18n="viewBadges">View Badges</span>
-            </a>
-            <span class="text-xs text-gray-500 font-medium" data-i18n="openProfile">Open Profile</span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div id="error-message"
-      class="hidden bg-gradient-to-r from-red-400 to-red-600 border border-red-500 text-white px-4 py-3 rounded mb-4"
-      role="alert">
-      <strong class="font-bold">Error:</strong>
-      <span class="block sm:inline">Something went wrong. Please try again.</span>
-    </div>
-    <div id="success-message"
-      class="hidden bg-gradient-to-r from-green-400 to-green-600 border border-green-500 text-white px-4 py-3 rounded mb-4"
-      role="alert">
-      <strong class="font-bold">Success:</strong>
-      <span class="block sm:inline">Your action was successful!</span>
-    </div>
-
-    <footer id="options-footer" class="mt-12 text-center text-gray-600 border-t border-gray-200 pt-6">
-      <div class="mb-4">
-        <a target="_blank" rel="noopener noreferrer"
-          href="https://chromewebstore.google.com/detail/google-cloud-skills-boost/lmbhjioadhcoebhgapaidogodllonbgg/?utm_source=webext&utm_medium=options_page"
-          class="inline-block" aria-label="Chrome Web Store">
-          <img alt="Chrome Web Store Version" class="hidden mx-auto" id="chrome-web-store-badge"
-            src="https://img.shields.io/chrome-web-store/v/lmbhjioadhcoebhgapaidogodllonbgg?style=for-the-badge&logo=googlechrome&logoColor=white" />
-        </a>
-
-        <a target="_blank" rel="noopener noreferrer"
-          href="https://addons.mozilla.org/addon/cloud-skills-boost-helper?utm_source=webext&utm_medium=options_page"
-          class="inline-block" aria-label="Firefox Addon Store">
-          <img alt="Mozilla Add-on Version" class="hidden" id="firefox-addon-store"
-            src="https://img.shields.io/amo/v/cloud-skills-boost-helper?style=for-the-badge&logo=firefoxbrowser&logoColor=white" />
-        </a>
-      </div>
-      <p class="text-sm">
-        This extension is not affiliated with Google Cloud Skills Boost. All
-        rights reserved.
-      </p>
-      <p class="text-sm mt-2">
-        <i class="fa-solid fa-copyright"></i> 2025 -
-        <a href="http://eplus.dev" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline">
-          ePlus.DEV
-        </a>
-      </p>
-    </footer>
-  </div>
-  <!-- END - Main Container -->
-
-  <!-- Add Account Modal -->
-  <div id="add-account-modal" class="fixed inset-0 bg-black/50 items-center justify-center z-50 hidden">
-    <div class="bg-white rounded-xl p-6 w-full max-w-2xl mx-4 shadow-2xl">
-      <div class="flex justify-between items-center mb-6">
-        <h3 class="text-2xl font-bold text-gray-900">
-          <i class="fa-solid fa-user-plus mr-2 text-indigo-600"></i>
-          <span data-i18n="modalAddAccountTitle">Add New Account</span>
+        id="options-hero"
+        class="text-center mb-8 bg-gradient-to-r from-purple-400 to-indigo-600 p-4 sm:p-8 rounded-lg shadow-lg relative border border-indigo-300"
+      >
+        <h3
+          class="text-2xl sm:text-4xl font-bold text-white inline-block relative"
+        >
+          Google Cloud Skills Boost - Helper
+          <span
+            class="absolute top-0 right-[-40px] sm:right-[-60px] text-xs sm:text-sm font-medium text-white bg-indigo-800 px-2 py-1 sm:px-3 sm:py-1 rounded-full shadow-md animate-pulse"
+            id="version-number"
+            >v1.0.0</span
+          >
         </h3>
-        <button id="close-modal-btn" class="text-gray-400 hover:text-gray-600 text-xl">
-          <i class="fa-solid fa-times"></i>
-        </button>
+        <p
+          class="text-white mt-4 text-sm sm:text-lg leading-relaxed"
+          data-i18n="extDescription"
+        >
+          Take your Google Cloud Skills Boost experience to the next level with
+          our powerful and intuitive browser extension.
+        </p>
+        <div class="mt-4 flex justify-center">
+          <button
+            id="start-tour-btn"
+            class="bg-gradient-to-r from-yellow-400 to-orange-500 hover:from-yellow-500 hover:to-orange-600 text-white font-semibold px-4 py-2 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 text-sm flex items-center gap-2"
+          >
+            <i class="fa-solid fa-play text-sm"></i>
+            <span data-i18n="tourStartButton">User Guide</span>
+          </button>
+        </div>
       </div>
 
-      <!-- Step 1: URL Input -->
-      <div id="step-url-input" class="space-y-6">
-        <!-- How to get Profile URL Guide -->
-        <div class="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-5">
-          <div class="flex items-center justify-between mb-3">
-            <div class="flex items-center">
-              <div class="bg-blue-500 p-2 rounded-lg mr-3">
-                <i class="fa-solid fa-question-circle text-white text-lg"></i>
-              </div>
-              <div>
-                <h4 class="text-lg font-semibold text-blue-900" data-i18n="howToGetProfileUrl">How to get Profile URL
-                </h4>
-                <p class="text-sm text-blue-700" data-i18n="howToGetProfileSubtitle">Follow the steps below</p>
-              </div>
-            </div>
-            <button id="go-to-profile-page-btn"
-              class="bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white font-medium px-3 py-2 rounded-md shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer text-sm"
-              data-intro="Click here to open Google Cloud Skills Boost Profile page. This is where you will get the profile URL to add an account."
-              data-step="4">
-              <i class="fa-solid fa-external-link-alt mr-1 text-xs"></i>
-              <span data-i18n="openProfilePage">Open Profile Page</span>
-            </button>
+      <!-- Important Notice/Announcement -->
+      <div
+        id="markdown-container"
+        class="bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 border border-blue-200 rounded-lg p-6 shadow-md hover:shadow-lg transition-all duration-200"
+      >
+        <div class="flex items-start space-x-4">
+          <div class="bg-blue-500 p-3 rounded-lg shadow-sm">
+            <i class="fa-solid fa-bullhorn text-white text-lg"></i>
           </div>
-
-          <div class="grid md:grid-cols-2 gap-4">
-            <div class="space-y-3">
-              <div class="flex items-start">
-                <span
-                  class="bg-blue-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-sm font-bold mr-3 mt-0.5">1</span>
-                <div>
-                  <p class="text-sm font-medium text-blue-900" data-i18n="clickOpenProfileButton">Click "Open Profile
-                    Page" button</p>
-                  <p class="text-xs text-blue-700" data-i18n="step1Subtitle">Will open Google Cloud Skills Boost in new
-                    tab</p>
-                </div>
+          <div class="flex-1">
+            <h4 class="text-lg font-bold text-gray-800 mb-2">
+              <i class="fa-solid fa-info-circle mr-2 text-blue-600"></i>
+              <span data-i18n="announcementTitle">Important Announcement</span>
+            </h4>
+            <div id="markdown-content-wrapper" class="relative">
+              <div
+                class="prose prose-sm max-w-none markdown-content markdown-collapsible is-collapsed"
+                id="markdown-content-collapsible"
+                style="overflow: hidden; max-height: 500px"
+              >
+                <!-- Markdown content will be loaded here -->
               </div>
-              <div class="flex items-start">
-                <span
-                  class="bg-blue-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-sm font-bold mr-3 mt-0.5">2</span>
-                <div>
-                  <p class="text-sm font-medium text-blue-900" data-i18n="step2Title">Log in (if not already)</p>
-                  <p class="text-xs text-blue-700" data-i18n="step2Subtitle">Use your Google account</p>
-                </div>
+              <div class="flex justify-center">
+                <button
+                  id="markdown-toggle-btn"
+                  class="markdown-toggle-button mt-4 text-sm font-semibold inline-flex items-center"
+                >
+                  <span id="markdown-toggle-text" data-i18n="markdownShowMore"
+                    >Show more</span
+                  >
+                  <i
+                    id="markdown-toggle-icon"
+                    class="fa-solid fa-chevron-down ml-2 text-xs transition-transform duration-300"
+                  ></i>
+                </button>
               </div>
             </div>
-            <div class="space-y-3">
-              <div class="flex items-start">
-                <span
-                  class="bg-blue-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-sm font-bold mr-3 mt-0.5">3</span>
-                <div>
-                  <p class="text-sm font-medium text-blue-900" data-i18n="step3Title">Find "Public profile" section</p>
-                  <p class="text-xs text-blue-700" data-i18n="step3Subtitle">Scroll down in the profile page</p>
-                </div>
-              </div>
-              <div class="flex items-start">
-                <span
-                  class="bg-blue-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-sm font-bold mr-3 mt-0.5">4</span>
-                <div>
-                  <p class="text-sm font-medium text-blue-900" data-i18n="step4Title">Copy URL from address bar</p>
-                  <p class="text-xs text-blue-700" data-i18n="step4Subtitle">Paste into the field below</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Warning -->
-        <div class="bg-amber-50 border border-amber-200 rounded-lg p-4">
-          <div class="flex items-center">
-            <div class="bg-amber-100 p-2 rounded-lg mr-3">
-              <i class="fa-solid fa-exclamation-triangle text-amber-600"></i>
-            </div>
-            <div>
-              <p class="text-sm font-medium text-amber-800" data-i18n="importantNoticeTitle">Important Notice</p>
-              <p class="text-sm text-amber-700" data-i18n="importantNoticeText">Each profile URL can only be added once.
-                The system will check and
-                notify if the account already exists.</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- URL Input -->
-        <div class="bg-white border border-gray-200 rounded-xl p-5">
-          <label class="block text-base font-semibold text-gray-800 mb-3">
-            <i class="fa-solid fa-link mr-2 text-indigo-600"></i>
-            <span data-i18n="enterProfileUrlLabel">Enter Profile URL and Create Account</span>
-          </label>
-          <div class="flex space-x-3">
-            <input type="url" id="account-url-input"
-              class="flex-1 border-2 border-gray-300 rounded-xl px-4 py-4 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 focus:outline-none transition duration-200"
-              placeholder="https://www.skills.google/public_profiles/xxxxxxxxx" required
-              data-intro="Paste the profile URL from Google Cloud Skills Boost here. This URL will be used to fetch your account information."
-              data-step="5">
-            <button id="create-account-btn"
-              class="bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white font-medium px-4 py-2.5 rounded-lg shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer text-sm"
-              data-intro="After entering the URL, click this button to create the account. The system will automatically fetch information from the profile and create a new account."
-              data-step="6">
-              <i class="fa-solid fa-plus mr-1 text-xs"></i>
-              <span data-i18n="createAccountButton">Create Account</span>
-            </button>
-          </div>
-          <div class="mt-3 p-3 bg-gray-50 rounded-lg">
-            <p class="text-xs text-gray-600">
-              <i class="fa-solid fa-info-circle mr-1 text-gray-500"></i>
-              <strong data-i18n="instructionsLabel">Instructions:</strong> <span data-i18n="instructionsText">Enter URL
-                and click "Create Account". The system will automatically load
-                information and create a new account.</span>
-            </p>
-          </div>
-        </div>
-
-        <!-- Loading State -->
-        <div id="loading-profile" class="hidden text-center py-8">
-          <div class="inline-flex items-center">
-            <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600 mr-4"></div>
-            <span class="text-gray-700 font-medium">Creating account...</span>
-          </div>
-        </div>
-
-        <!-- Success State -->
-        <div id="success-created" class="hidden text-center py-8">
-          <div class="mb-4">
-            <div class="inline-flex items-center justify-center w-16 h-16 bg-green-100 rounded-full mb-4">
-              <i class="fa-solid fa-check text-green-600 text-2xl"></i>
-            </div>
-            <h3 class="text-xl font-bold text-gray-900 mb-2" data-i18n="successAccountCreated">Account created
-              successfully!</h3>
-            <p class="text-gray-600" data-i18n="successAddNickname">You can add a nickname to easily identify this
-              account.</p>
           </div>
         </div>
       </div>
 
-      <!-- Step 2: Optional Nickname -->
-      <div id="step-add-nickname" class="hidden space-y-6">
-        <div class="bg-blue-50 border border-blue-200 rounded-xl p-5">
-          <div class="flex items-center mb-3">
-            <div class="bg-blue-500 p-2 rounded-lg mr-3">
-              <i class="fa-solid fa-tag text-white"></i>
-            </div>
-            <div>
-              <h4 class="font-semibold text-blue-900">Add nickname (optional)</h4>
-              <p class="text-sm text-blue-700">Set a nickname to easily distinguish between accounts</p>
-            </div>
-          </div>
-        </div>
+      <div id="options-sections" class="mt-4 space-y-4">
+        <!-- BEGIN - Settings -->
 
-        <!-- Account Preview -->
-        <div class="bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 rounded-xl p-5">
-          <div class="flex items-center mb-3">
-            <div class="bg-green-500 p-2 rounded-lg mr-3">
-              <i class="fa-solid fa-eye text-white"></i>
-            </div>
-            <div>
-              <h4 class="font-semibold text-green-900">Account preview</h4>
-              <p class="text-sm text-green-700">Preview newly created account information</p>
-            </div>
-          </div>
+        <!-- Account Management Card (moved to top) -->
+        <div
+          class="bg-gradient-to-r from-white to-indigo-50 shadow-lg rounded-lg p-6 border border-indigo-200"
+          data-intro="This is your account management area. You can add, edit and manage multiple Google Cloud Skills Boost accounts here."
+          data-step="1"
+        >
+          <h4 class="text-xl font-semibold text-gray-800 mb-2">
+            <i class="fa-solid fa-user-group mr-2 text-indigo-600"></i>
+            <span data-i18n="accountsCardTitle"
+              >Account Management & Arcade Points Calculator</span
+            >
+          </h4>
+          <p
+            class="text-gray-500 text-sm mb-4"
+            data-i18n="accountsCardSubtitle"
+          >
+            Manage multiple accounts and calculate arcade points.
+          </p>
 
-          <div id="account-preview" class="bg-white rounded-lg border-2 border-green-300 transition-all duration-200">
-            <div class="p-4">
-              <div class="flex items-center justify-between">
-                <div class="flex items-center space-x-3 flex-1 min-w-0">
-                  <div id="preview-avatar-container">
-                    <img id="preview-avatar" src="" alt="Avatar"
-                      class="w-12 h-12 rounded-full border-2 border-white shadow-sm" style="display: none;">
-                    <div id="preview-avatar-placeholder"
-                      class="w-12 h-12 rounded-full bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center text-white font-bold text-lg">
-                      <i class="fa-solid fa-user"></i>
-                    </div>
+          <!-- Account Management Section -->
+          <div class="mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
+            <div class="mb-3">
+              <div class="flex justify-between items-center mb-3">
+                <h5 class="text-lg font-medium text-gray-700">
+                  <i class="fa-solid fa-users mr-2 text-purple-600"></i>
+                  <span data-i18n="accountsTitle">Your Accounts</span>
+                </h5>
+                <button
+                  id="add-account-btn"
+                  class="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white font-semibold px-3 py-2 rounded-lg shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer"
+                  data-intro="Click this button to add a new account. This is the first step to start using the extension."
+                  data-step="2"
+                >
+                  <div class="flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-user-plus text-sm"></i>
+                    <span class="text-sm" data-i18n="labelAddAccount"
+                      >Add Account</span
+                    >
                   </div>
+                </button>
+              </div>
 
-                  <div class="flex-1 min-w-0">
-                    <div class="flex items-center space-x-2">
-                      <h4 id="preview-name" class="text-lg font-semibold text-gray-900 truncate"
-                        data-i18n="labelLoading">Loading...</h4>
-                      <span
-                        class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                        <i class="fa-solid fa-plus mr-1"></i><span data-i18n="newlyCreated">Newly created</span>
-                      </span>
+              <!-- Accounts List -->
+              <div
+                id="accounts-list"
+                class="space-y-3"
+                data-intro="Account list will be displayed here. You can switch between accounts, update data, and manage them."
+                data-step="3"
+              >
+                <!-- Account items will be dynamically inserted here -->
+                <div
+                  id="no-accounts-message"
+                  class="text-center py-8 text-gray-500"
+                >
+                  <i class="fa-solid fa-user-plus text-4xl mb-3 opacity-50"></i>
+                  <p class="text-lg" data-i18n="noAccountsYet">
+                    No accounts yet
+                  </p>
+                  <p class="text-sm" data-i18n="addAccountFirst">
+                    Add your first account!
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Action Buttons Section -->
+            <div class="space-y-4">
+              <!-- Data Management -->
+              <div class="bg-gray-50 rounded-lg border border-gray-200">
+                <button
+                  id="toggle-data-management"
+                  class="w-full flex items-center justify-between p-3 hover:bg-gray-100 transition-colors duration-200 cursor-pointer"
+                >
+                  <div class="flex items-center">
+                    <div class="bg-gray-100 p-1.5 rounded-md mr-2">
+                      <i class="fa-solid fa-database text-gray-600 text-sm"></i>
                     </div>
-
-                    <div id="preview-nickname-display" class="hidden">
-                      <p class="text-sm text-gray-500 truncate">
-                        <span data-i18n="labelNickname">Nickname:</span> <span id="preview-nickname-text"
-                          data-i18n="noNicknameYet">No nickname yet</span>
+                    <div class="text-left">
+                      <h6
+                        class="font-semibold text-gray-800 text-sm"
+                        data-i18n="dataManagementTitle"
+                      >
+                        Data Management
+                      </h6>
+                      <p
+                        class="text-xs text-gray-600"
+                        data-i18n="dataManagementSubtitle"
+                      >
+                        Backup and restore
                       </p>
                     </div>
+                  </div>
+                  <i
+                    id="data-management-chevron"
+                    class="fa-solid fa-chevron-down text-gray-400 text-sm transition-transform duration-200"
+                  ></i>
+                </button>
 
-                    <div class="flex items-center space-x-4 mt-2">
-                      <span class="text-sm text-gray-600">
-                        <i class="fa-solid fa-trophy text-yellow-500 mr-1"></i>
-                        <span id="preview-arcade-points">0 points</span>
-                      </span>
-                      <span class="text-xs text-gray-400">
-                        <span data-i18n="labelUpdated">Updated:</span> <span id="preview-last-updated"
-                          data-i18n="justCreated">Just created</span>
-                      </span>
+                <div
+                  id="data-management-content"
+                  class="hidden border-t border-gray-200 p-3"
+                >
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button
+                      id="export-accounts-btn"
+                      class="bg-blue-500 hover:bg-blue-600 text-white font-medium px-3 py-2 rounded-md shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer"
+                    >
+                      <div class="flex items-center justify-center gap-1">
+                        <i class="fa-solid fa-download text-xs"></i>
+                        <span class="text-xs" data-i18n="exportData"
+                          >Export Data</span
+                        >
+                      </div>
+                    </button>
+
+                    <button
+                      id="import-accounts-btn"
+                      class="bg-orange-500 hover:bg-orange-600 text-white font-medium px-3 py-2 rounded-md shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer"
+                    >
+                      <div class="flex items-center justify-center gap-1">
+                        <i class="fa-solid fa-upload text-xs"></i>
+                        <span class="text-xs" data-i18n="importData"
+                          >Import Data</span
+                        >
+                      </div>
+                    </button>
+                  </div>
+
+                  <!-- Export Personal Data -->
+                  <div class="mt-2 border-t border-gray-100 pt-2">
+                    <p class="text-xs text-gray-500 mb-2 font-medium">
+                      <i class="fa-solid fa-file-export mr-1"></i>
+                      <span data-i18n="exportDataTitle"
+                        >Export Personal Data</span
+                      >
+                    </p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <button
+                        id="export-arcade-json-btn"
+                        class="bg-indigo-500 hover:bg-indigo-600 text-white font-medium px-3 py-2 rounded-md shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer"
+                      >
+                        <div class="flex items-center justify-center gap-1">
+                          <i class="fa-solid fa-file-code text-xs"></i>
+                          <span class="text-xs" data-i18n="exportJSON"
+                            >Export JSON</span
+                          >
+                        </div>
+                      </button>
+
+                      <button
+                        id="export-badges-csv-btn"
+                        class="bg-teal-500 hover:bg-teal-600 text-white font-medium px-3 py-2 rounded-md shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer"
+                      >
+                        <div class="flex items-center justify-center gap-1">
+                          <i class="fa-solid fa-file-csv text-xs"></i>
+                          <span class="text-xs" data-i18n="exportCSV"
+                            >Export CSV</span
+                          >
+                        </div>
+                      </button>
                     </div>
-                  </div>
-                </div>
-
-                <div class="flex items-center space-x-2 ml-3">
-                  <div class="text-green-600 p-2 rounded-lg bg-green-50" data-i18n="[title]newAccountBadge"
-                    title="New account">
-                    <i class="fa-solid fa-check-circle"></i>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Additional Stats -->
-              <div class="mt-4 pt-4 border-t border-gray-200">
-                <div class="grid grid-cols-3 gap-4 text-center">
-                  <div class="bg-blue-50 rounded-lg p-3">
-                    <div id="preview-total-badges" class="text-xl font-bold text-blue-600">-</div>
-                    <div class="text-xs text-blue-700" data-i18n="totalBadgesLabel">Total Badges</div>
-                  </div>
-                  <div class="bg-yellow-50 rounded-lg p-3">
-                    <div id="preview-skill-badges" class="text-xl font-bold text-yellow-600">-</div>
-                    <div class="text-xs text-yellow-700" data-i18n="skillBadgesLabel">Skill Badges</div>
-                  </div>
-                  <div class="bg-purple-50 rounded-lg p-3">
-                    <div id="preview-arcade-total" class="text-xl font-bold text-purple-600">-</div>
-                    <div class="text-xs text-purple-700" data-i18n="arcadePointsLabel">Arcade Points</div>
                   </div>
                 </div>
               </div>
             </div>
           </div>
+
+          <div
+            id="account-error-message"
+            class="hidden bg-gradient-to-r from-red-400 to-red-600 border border-red-500 text-white px-4 py-3 rounded mb-4"
+            role="alert"
+          >
+            <strong class="font-bold" data-i18n="errorPrefix">Error:</strong>
+            <span class="block sm:inline" data-i18n="accountErrorFallback"
+              >Something went wrong. Please try again.</span
+            >
+          </div>
+          <div
+            id="account-success-message"
+            class="hidden bg-gradient-to-r from-green-400 to-green-600 border border-green-500 text-white px-4 py-3 rounded mb-4"
+            role="alert"
+          >
+            <strong class="font-bold" data-i18n="successPrefix"
+              >Success:</strong
+            >
+            <span class="block sm:inline" data-i18n="accountSuccessFallback"
+              >Your action was successful!</span
+            >
+          </div>
         </div>
 
-        <div class="bg-white border border-gray-200 rounded-xl p-5">
-          <label class="block text-base font-semibold text-gray-800 mb-3">
-            <i class="fa-solid fa-edit mr-2 text-indigo-600"></i>
-            <span data-i18n="accountNicknameLabel">Account nickname</span>
-          </label>
-          <div class="space-y-3">
-            <input type="text" id="account-nickname-input"
-              class="w-full border-2 border-gray-300 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 focus:outline-none transition duration-200"
-              data-i18n="[placeholder]nicknamePlaceholder"
-              placeholder="e.g: Main account, Work account, Study account...">
-            <p class="text-xs text-gray-500">
-              <i class="fa-solid fa-lightbulb mr-1 text-yellow-500"></i>
-              <span data-i18n="nicknameHelpText">Nicknames help you easily identify accounts when you have multiple
-                different accounts</span>
+        <!-- Search Feature Card -->
+        <div
+          class="bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 border border-blue-200 rounded-lg p-6 shadow-md hover:shadow-lg transition-all duration-200"
+        >
+          <div class="flex items-center justify-between">
+            <div class="flex items-start space-x-4">
+              <div class="bg-blue-500 p-3 rounded-lg shadow-sm">
+                <i class="fa-solid fa-search text-white text-lg"></i>
+              </div>
+              <div>
+                <h4
+                  class="text-lg font-bold text-gray-800 mb-2"
+                  data-i18n="labelEnableSearchFeature"
+                >
+                  <i class="fa-solid fa-globe mr-2 text-blue-600"></i>
+                  Enable Search Feature
+                </h4>
+                <p
+                  class="text-gray-600 text-sm leading-relaxed"
+                  data-i18n="descriptionEnableSearchFeature"
+                >
+                  Show Google Search and YouTube buttons when no solution is
+                  found.
+                  <br /><span
+                    class="text-blue-700 font-medium"
+                    data-i18n="searchFeatureTip"
+                    >Helps you find answers faster!</span
+                  >
+                </p>
+                <div class="mt-3 flex items-center space-x-4">
+                  <span
+                    class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800"
+                  >
+                    <i class="fa-solid fa-bolt mr-1"></i>
+                    <span data-i18n="quickSearch">Quick Search</span>
+                  </span>
+                  <span
+                    class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800"
+                  >
+                    <i class="fa-brands fa-youtube mr-1"></i>
+                    <span data-i18n="youtubeResults">YouTube Results</span>
+                  </span>
+                </div>
+                <div
+                  class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4 items-center"
+                >
+                  <div>
+                    <label
+                      for="preferred-search-engine"
+                      class="block text-sm font-medium text-gray-700 mb-2"
+                      >Preferred search engine</label
+                    >
+                    <select
+                      id="preferred-search-engine"
+                      class="mt-1 block w-full max-w-xs pl-3 pr-10 py-2 text-base border border-transparent bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-blue-400 sm:text-sm rounded-full"
+                    >
+                      <option value="google">Google</option>
+                      <option value="bing">Bing</option>
+                      <option value="yandex">Yandex</option>
+                      <option value="brave">Brave</option>
+                      <option value="duckduckgo">DuckDuckGo</option>
+                      <option value="baidu">Baidu</option>
+                      <option value="yahoo">Yahoo! Search</option>
+                      <option value="coccoc">Cốc Cốc</option>
+                    </select>
+                  </div>
+                  <div></div>
+                </div>
+              </div>
+            </div>
+            <div class="flex flex-col items-end space-y-3">
+              <div class="flex items-center space-x-3">
+                <label class="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    id="search-feature-toggle"
+                    class="sr-only peer"
+                    checked
+                  />
+                  <div
+                    class="w-14 h-8 bg-gray-200 rounded-full peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-300 transition-colors duration-200 peer-checked:bg-blue-600"
+                  ></div>
+                  <div
+                    class="absolute left-1 top-1 w-6 h-6 bg-white rounded-full shadow transform transition-transform duration-200 peer-checked:translate-x-6"
+                  ></div>
+                </label>
+                <span
+                  id="search-feature-status"
+                  class="text-sm font-medium text-gray-700"
+                  >Enabled</span
+                >
+              </div>
+
+              <div class="flex items-center space-x-3">
+                <div class="text-right">
+                  <div
+                    class="text-sm font-medium text-gray-800"
+                    data-i18n="labEplusSearch"
+                  ></div>
+                  <div
+                    class="text-xs text-gray-500"
+                    data-i18n="descriptionEnableEplusSearch"
+                  ></div>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    id="enable-eplus-search"
+                    class="sr-only peer"
+                    checked
+                  />
+                  <div
+                    class="w-14 h-8 bg-gray-200 rounded-full peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-300 transition-colors duration-200 peer-checked:bg-green-600"
+                  ></div>
+                  <div
+                    class="absolute left-1 top-1 w-6 h-6 bg-white rounded-full shadow transform transition-transform duration-200 peer-checked:translate-x-6"
+                  ></div>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Badge Display Card -->
+        <div
+          class="bg-gradient-to-br from-white to-gray-50 border border-gray-200 rounded-lg p-6 shadow-md hover:shadow-lg transition-all duration-200"
+        >
+          <div class="flex items-center justify-between">
+            <div class="flex items-start space-x-4">
+              <div class="bg-gray-100 p-3 rounded-lg shadow-sm">
+                <i class="fa-solid fa-bell text-gray-600 text-lg"></i>
+              </div>
+              <div>
+                <h4
+                  class="text-lg font-bold text-gray-800 mb-2"
+                  data-i18n="labelShowBadge"
+                >
+                  <i class="fa-solid fa-bell mr-2 text-gray-600"></i>
+                  Show badge on extension icon
+                </h4>
+                <p
+                  class="text-gray-600 text-sm leading-relaxed"
+                  data-i18n="descriptionShowBadge"
+                >
+                  Toggle whether the extension shows the total points on the
+                  browser toolbar icon.
+                </p>
+                <p
+                  class="text-xs text-gray-500 mt-2"
+                  data-i18n="badgeToolbarNote"
+                >
+                  When enabled, the extension will update the toolbar badge with
+                  your total points (includes facilitator bonus when active).
+                </p>
+              </div>
+            </div>
+
+            <div class="flex items-center space-x-4">
+              <!-- Redesigned switch with status label -->
+              <div class="flex items-center space-x-3">
+                <label class="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    id="badge-display-toggle"
+                    class="sr-only peer"
+                    checked
+                  />
+                  <div
+                    class="w-14 h-8 bg-gray-200 rounded-full peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-300 transition-colors duration-200 peer-checked:bg-orange-500"
+                  ></div>
+                  <div
+                    class="absolute left-1 top-1 w-6 h-6 bg-white rounded-full shadow transform transition-transform duration-200 peer-checked:translate-x-6"
+                  ></div>
+                </label>
+                <span
+                  id="badge-display-status"
+                  class="text-sm font-medium text-gray-700"
+                  >Enabled</span
+                >
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- My Badges Card -->
+        <div
+          class="bg-gradient-to-br from-yellow-50 via-orange-50 to-red-50 border border-yellow-200 rounded-lg p-6 shadow-md hover:shadow-lg transition-all duration-200"
+        >
+          <div class="flex items-center justify-between">
+            <div class="flex items-start space-x-4">
+              <div
+                class="bg-gradient-to-br from-yellow-500 to-orange-600 p-3 rounded-lg shadow-sm"
+              >
+                <i class="fa-solid fa-trophy text-white text-lg"></i>
+              </div>
+              <div>
+                <h4 class="text-lg font-bold text-gray-800 mb-2">
+                  <i class="fa-solid fa-medal mr-2 text-yellow-600"></i>
+                  My Badges
+                </h4>
+                <p class="text-gray-600 text-sm leading-relaxed">
+                  <span data-i18n="badgeViewDescription"
+                    >View all your earned badges and achievements.</span
+                  >
+                  <br /><span
+                    class="text-orange-700 font-medium"
+                    data-i18n="badgeTrackProgress"
+                    >Track your learning progress!</span
+                  >
+                </p>
+                <div class="mt-3 flex items-center space-x-4">
+                  <span
+                    class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800"
+                  >
+                    <i class="fa-solid fa-star mr-1"></i>
+                    <span data-i18n="labelAchievements">Achievements</span>
+                  </span>
+                  <span
+                    class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-orange-100 text-orange-800"
+                  >
+                    <i class="fa-solid fa-chart-line mr-1"></i>
+                    <span data-i18n="labelProgress">Progress</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div class="flex flex-col items-center space-y-2">
+              <a
+                href="https://www.skills.google/profile/badges"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="bg-gradient-to-r from-yellow-500 to-orange-600 hover:from-yellow-600 hover:to-orange-700 text-white font-semibold px-4 py-2 rounded-lg shadow-sm hover:shadow-md transition-all duration-200 text-sm flex items-center gap-2"
+              >
+                <i class="fa-solid fa-external-link-alt text-xs"></i>
+                <span data-i18n="viewBadges">View Badges</span>
+              </a>
+              <span
+                class="text-xs text-gray-500 font-medium"
+                data-i18n="openProfile"
+                >Open Profile</span
+              >
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div
+        id="error-message"
+        class="hidden bg-gradient-to-r from-red-400 to-red-600 border border-red-500 text-white px-4 py-3 rounded mb-4"
+        role="alert"
+      >
+        <strong class="font-bold">Error:</strong>
+        <span class="block sm:inline"
+          >Something went wrong. Please try again.</span
+        >
+      </div>
+      <div
+        id="success-message"
+        class="hidden bg-gradient-to-r from-green-400 to-green-600 border border-green-500 text-white px-4 py-3 rounded mb-4"
+        role="alert"
+      >
+        <strong class="font-bold">Success:</strong>
+        <span class="block sm:inline">Your action was successful!</span>
+      </div>
+
+      <footer
+        id="options-footer"
+        class="mt-12 text-center text-gray-600 border-t border-gray-200 pt-6"
+      >
+        <div class="mb-4">
+          <a
+            target="_blank"
+            rel="noopener noreferrer"
+            href="https://chromewebstore.google.com/detail/google-cloud-skills-boost/lmbhjioadhcoebhgapaidogodllonbgg/?utm_source=webext&utm_medium=options_page"
+            class="inline-block"
+            aria-label="Chrome Web Store"
+          >
+            <img
+              alt="Chrome Web Store Version"
+              class="hidden mx-auto"
+              id="chrome-web-store-badge"
+              src="https://img.shields.io/chrome-web-store/v/lmbhjioadhcoebhgapaidogodllonbgg?style=for-the-badge&logo=googlechrome&logoColor=white"
+            />
+          </a>
+
+          <a
+            target="_blank"
+            rel="noopener noreferrer"
+            href="https://addons.mozilla.org/addon/cloud-skills-boost-helper?utm_source=webext&utm_medium=options_page"
+            class="inline-block"
+            aria-label="Firefox Addon Store"
+          >
+            <img
+              alt="Mozilla Add-on Version"
+              class="hidden"
+              id="firefox-addon-store"
+              src="https://img.shields.io/amo/v/cloud-skills-boost-helper?style=for-the-badge&logo=firefoxbrowser&logoColor=white"
+            />
+          </a>
+        </div>
+        <p class="text-sm">
+          This extension is not affiliated with Google Cloud Skills Boost. All
+          rights reserved.
+        </p>
+        <p class="text-sm mt-2">
+          <i class="fa-solid fa-copyright"></i> 2025 -
+          <a
+            href="http://eplus.dev"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-indigo-600 hover:underline"
+          >
+            ePlus.DEV
+          </a>
+        </p>
+      </footer>
+    </div>
+    <!-- END - Main Container -->
+
+    <!-- Add Account Modal -->
+    <div
+      id="add-account-modal"
+      class="fixed inset-0 bg-black/50 items-center justify-center z-50 hidden"
+    >
+      <div class="bg-white rounded-xl p-6 w-full max-w-2xl mx-4 shadow-2xl">
+        <div class="flex justify-between items-center mb-6">
+          <h3 class="text-2xl font-bold text-gray-900">
+            <i class="fa-solid fa-user-plus mr-2 text-indigo-600"></i>
+            <span data-i18n="modalAddAccountTitle">Add New Account</span>
+          </h3>
+          <button
+            id="close-modal-btn"
+            class="text-gray-400 hover:text-gray-600 text-xl"
+          >
+            <i class="fa-solid fa-times"></i>
+          </button>
+        </div>
+
+        <!-- Step 1: URL Input -->
+        <div id="step-url-input" class="space-y-6">
+          <!-- How to get Profile URL Guide -->
+          <div
+            class="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-5"
+          >
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center">
+                <div class="bg-blue-500 p-2 rounded-lg mr-3">
+                  <i class="fa-solid fa-question-circle text-white text-lg"></i>
+                </div>
+                <div>
+                  <h4
+                    class="text-lg font-semibold text-blue-900"
+                    data-i18n="howToGetProfileUrl"
+                  >
+                    How to get Profile URL
+                  </h4>
+                  <p
+                    class="text-sm text-blue-700"
+                    data-i18n="howToGetProfileSubtitle"
+                  >
+                    Follow the steps below
+                  </p>
+                </div>
+              </div>
+              <button
+                id="go-to-profile-page-btn"
+                class="bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white font-medium px-3 py-2 rounded-md shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer text-sm"
+                data-intro="Click here to open Google Cloud Skills Boost Profile page. This is where you will get the profile URL to add an account."
+                data-step="4"
+              >
+                <i class="fa-solid fa-external-link-alt mr-1 text-xs"></i>
+                <span data-i18n="openProfilePage">Open Profile Page</span>
+              </button>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-4">
+              <div class="space-y-3">
+                <div class="flex items-start">
+                  <span
+                    class="bg-blue-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-sm font-bold mr-3 mt-0.5"
+                    >1</span
+                  >
+                  <div>
+                    <p
+                      class="text-sm font-medium text-blue-900"
+                      data-i18n="clickOpenProfileButton"
+                    >
+                      Click "Open Profile Page" button
+                    </p>
+                    <p class="text-xs text-blue-700" data-i18n="step1Subtitle">
+                      Will open Google Cloud Skills Boost in new tab
+                    </p>
+                  </div>
+                </div>
+                <div class="flex items-start">
+                  <span
+                    class="bg-blue-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-sm font-bold mr-3 mt-0.5"
+                    >2</span
+                  >
+                  <div>
+                    <p
+                      class="text-sm font-medium text-blue-900"
+                      data-i18n="step2Title"
+                    >
+                      Log in (if not already)
+                    </p>
+                    <p class="text-xs text-blue-700" data-i18n="step2Subtitle">
+                      Use your Google account
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div class="space-y-3">
+                <div class="flex items-start">
+                  <span
+                    class="bg-blue-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-sm font-bold mr-3 mt-0.5"
+                    >3</span
+                  >
+                  <div>
+                    <p
+                      class="text-sm font-medium text-blue-900"
+                      data-i18n="step3Title"
+                    >
+                      Find "Public profile" section
+                    </p>
+                    <p class="text-xs text-blue-700" data-i18n="step3Subtitle">
+                      Scroll down in the profile page
+                    </p>
+                  </div>
+                </div>
+                <div class="flex items-start">
+                  <span
+                    class="bg-blue-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-sm font-bold mr-3 mt-0.5"
+                    >4</span
+                  >
+                  <div>
+                    <p
+                      class="text-sm font-medium text-blue-900"
+                      data-i18n="step4Title"
+                    >
+                      Copy URL from address bar
+                    </p>
+                    <p class="text-xs text-blue-700" data-i18n="step4Subtitle">
+                      Paste into the field below
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Warning -->
+          <div class="bg-amber-50 border border-amber-200 rounded-lg p-4">
+            <div class="flex items-center">
+              <div class="bg-amber-100 p-2 rounded-lg mr-3">
+                <i class="fa-solid fa-exclamation-triangle text-amber-600"></i>
+              </div>
+              <div>
+                <p
+                  class="text-sm font-medium text-amber-800"
+                  data-i18n="importantNoticeTitle"
+                >
+                  Important Notice
+                </p>
+                <p
+                  class="text-sm text-amber-700"
+                  data-i18n="importantNoticeText"
+                >
+                  Each profile URL can only be added once. The system will check
+                  and notify if the account already exists.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- URL Input -->
+          <div class="bg-white border border-gray-200 rounded-xl p-5">
+            <label class="block text-base font-semibold text-gray-800 mb-3">
+              <i class="fa-solid fa-link mr-2 text-indigo-600"></i>
+              <span data-i18n="enterProfileUrlLabel"
+                >Enter Profile URL and Create Account</span
+              >
+            </label>
+            <div class="flex space-x-3">
+              <input
+                type="url"
+                id="account-url-input"
+                class="flex-1 border-2 border-gray-300 rounded-xl px-4 py-4 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 focus:outline-none transition duration-200"
+                placeholder="https://www.skills.google/public_profiles/xxxxxxxxx"
+                required
+                data-intro="Paste the profile URL from Google Cloud Skills Boost here. This URL will be used to fetch your account information."
+                data-step="5"
+              />
+              <button
+                id="create-account-btn"
+                class="bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white font-medium px-4 py-2.5 rounded-lg shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer text-sm"
+                data-intro="After entering the URL, click this button to create the account. The system will automatically fetch information from the profile and create a new account."
+                data-step="6"
+              >
+                <i class="fa-solid fa-plus mr-1 text-xs"></i>
+                <span data-i18n="createAccountButton">Create Account</span>
+              </button>
+            </div>
+            <div class="mt-3 p-3 bg-gray-50 rounded-lg">
+              <p class="text-xs text-gray-600">
+                <i class="fa-solid fa-info-circle mr-1 text-gray-500"></i>
+                <strong data-i18n="instructionsLabel">Instructions:</strong>
+                <span data-i18n="instructionsText"
+                  >Enter URL and click "Create Account". The system will
+                  automatically load information and create a new account.</span
+                >
+              </p>
+            </div>
+          </div>
+
+          <!-- Loading State -->
+          <div id="loading-profile" class="hidden text-center py-8">
+            <div class="inline-flex items-center">
+              <div
+                class="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600 mr-4"
+              ></div>
+              <span class="text-gray-700 font-medium">Creating account...</span>
+            </div>
+          </div>
+
+          <!-- Success State -->
+          <div id="success-created" class="hidden text-center py-8">
+            <div class="mb-4">
+              <div
+                class="inline-flex items-center justify-center w-16 h-16 bg-green-100 rounded-full mb-4"
+              >
+                <i class="fa-solid fa-check text-green-600 text-2xl"></i>
+              </div>
+              <h3
+                class="text-xl font-bold text-gray-900 mb-2"
+                data-i18n="successAccountCreated"
+              >
+                Account created successfully!
+              </h3>
+              <p class="text-gray-600" data-i18n="successAddNickname">
+                You can add a nickname to easily identify this account.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2: Optional Nickname -->
+        <div id="step-add-nickname" class="hidden space-y-6">
+          <div class="bg-blue-50 border border-blue-200 rounded-xl p-5">
+            <div class="flex items-center mb-3">
+              <div class="bg-blue-500 p-2 rounded-lg mr-3">
+                <i class="fa-solid fa-tag text-white"></i>
+              </div>
+              <div>
+                <h4 class="font-semibold text-blue-900">
+                  Add nickname (optional)
+                </h4>
+                <p class="text-sm text-blue-700">
+                  Set a nickname to easily distinguish between accounts
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Account Preview -->
+          <div
+            class="bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 rounded-xl p-5"
+          >
+            <div class="flex items-center mb-3">
+              <div class="bg-green-500 p-2 rounded-lg mr-3">
+                <i class="fa-solid fa-eye text-white"></i>
+              </div>
+              <div>
+                <h4 class="font-semibold text-green-900">Account preview</h4>
+                <p class="text-sm text-green-700">
+                  Preview newly created account information
+                </p>
+              </div>
+            </div>
+
+            <div
+              id="account-preview"
+              class="bg-white rounded-lg border-2 border-green-300 transition-all duration-200"
+            >
+              <div class="p-4">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center space-x-3 flex-1 min-w-0">
+                    <div id="preview-avatar-container">
+                      <img
+                        id="preview-avatar"
+                        src=""
+                        alt="Avatar"
+                        class="w-12 h-12 rounded-full border-2 border-white shadow-sm"
+                        style="display: none"
+                      />
+                      <div
+                        id="preview-avatar-placeholder"
+                        class="w-12 h-12 rounded-full bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center text-white font-bold text-lg"
+                      >
+                        <i class="fa-solid fa-user"></i>
+                      </div>
+                    </div>
+
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center space-x-2">
+                        <h4
+                          id="preview-name"
+                          class="text-lg font-semibold text-gray-900 truncate"
+                          data-i18n="labelLoading"
+                        >
+                          Loading...
+                        </h4>
+                        <span
+                          class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800"
+                        >
+                          <i class="fa-solid fa-plus mr-1"></i
+                          ><span data-i18n="newlyCreated">Newly created</span>
+                        </span>
+                      </div>
+
+                      <div id="preview-nickname-display" class="hidden">
+                        <p class="text-sm text-gray-500 truncate">
+                          <span data-i18n="labelNickname">Nickname:</span>
+                          <span
+                            id="preview-nickname-text"
+                            data-i18n="noNicknameYet"
+                            >No nickname yet</span
+                          >
+                        </p>
+                      </div>
+
+                      <div class="flex items-center space-x-4 mt-2">
+                        <span class="text-sm text-gray-600">
+                          <i
+                            class="fa-solid fa-trophy text-yellow-500 mr-1"
+                          ></i>
+                          <span id="preview-arcade-points">0 points</span>
+                        </span>
+                        <span class="text-xs text-gray-400">
+                          <span data-i18n="labelUpdated">Updated:</span>
+                          <span
+                            id="preview-last-updated"
+                            data-i18n="justCreated"
+                            >Just created</span
+                          >
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center space-x-2 ml-3">
+                    <div
+                      class="text-green-600 p-2 rounded-lg bg-green-50"
+                      data-i18n="[title]newAccountBadge"
+                      title="New account"
+                    >
+                      <i class="fa-solid fa-check-circle"></i>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Additional Stats -->
+                <div class="mt-4 pt-4 border-t border-gray-200">
+                  <div class="grid grid-cols-3 gap-4 text-center">
+                    <div class="bg-blue-50 rounded-lg p-3">
+                      <div
+                        id="preview-total-badges"
+                        class="text-xl font-bold text-blue-600"
+                      >
+                        -
+                      </div>
+                      <div
+                        class="text-xs text-blue-700"
+                        data-i18n="totalBadgesLabel"
+                      >
+                        Total Badges
+                      </div>
+                    </div>
+                    <div class="bg-yellow-50 rounded-lg p-3">
+                      <div
+                        id="preview-skill-badges"
+                        class="text-xl font-bold text-yellow-600"
+                      >
+                        -
+                      </div>
+                      <div
+                        class="text-xs text-yellow-700"
+                        data-i18n="skillBadgesLabel"
+                      >
+                        Skill Badges
+                      </div>
+                    </div>
+                    <div class="bg-purple-50 rounded-lg p-3">
+                      <div
+                        id="preview-arcade-total"
+                        class="text-xl font-bold text-purple-600"
+                      >
+                        -
+                      </div>
+                      <div
+                        class="text-xs text-purple-700"
+                        data-i18n="arcadePointsLabel"
+                      >
+                        Arcade Points
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white border border-gray-200 rounded-xl p-5">
+            <label class="block text-base font-semibold text-gray-800 mb-3">
+              <i class="fa-solid fa-edit mr-2 text-indigo-600"></i>
+              <span data-i18n="accountNicknameLabel">Account nickname</span>
+            </label>
+            <div class="space-y-3">
+              <input
+                type="text"
+                id="account-nickname-input"
+                class="w-full border-2 border-gray-300 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 focus:outline-none transition duration-200"
+                data-i18n="[placeholder]nicknamePlaceholder"
+                placeholder="e.g: Main account, Work account, Study account..."
+              />
+              <p class="text-xs text-gray-500">
+                <i class="fa-solid fa-lightbulb mr-1 text-yellow-500"></i>
+                <span data-i18n="nicknameHelpText"
+                  >Nicknames help you easily identify accounts when you have
+                  multiple different accounts</span
+                >
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Error State -->
+        <div id="error-profile" class="hidden">
+          <div
+            class="bg-red-50 border border-red-200 rounded-lg p-4 flex flex-col"
+          >
+            <div class="flex items-center mb-2">
+              <i class="fa-solid fa-exclamation-triangle text-red-600 mr-2"></i>
+              <span id="error-title" class="text-sm font-medium text-red-800"
+                >An error occurred</span
+              >
+            </div>
+            <p id="profile-error-message" class="text-sm text-red-700 mb-2"></p>
+            <!-- Switch button will be inserted here by JS after error-message -->
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex space-x-3 mt-6 pt-4 border-t border-gray-200">
+          <button
+            id="cancel-add-account-btn"
+            class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-medium px-4 py-2 rounded-lg transition-all duration-200 cursor-pointer text-sm"
+          >
+            <i class="fa-solid fa-times mr-1 text-xs"></i>
+            Close
+          </button>
+          <button
+            id="skip-nickname-btn"
+            class="hidden flex-1 bg-gray-500 hover:bg-gray-600 text-white font-medium px-4 py-2 rounded-lg transition-all duration-200 cursor-pointer text-sm"
+          >
+            <i class="fa-solid fa-forward mr-1 text-xs"></i>
+            Skip
+          </button>
+          <button
+            id="save-nickname-btn"
+            class="hidden flex-1 bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white font-medium px-4 py-2 rounded-lg transition-all duration-200 cursor-pointer text-sm"
+          >
+            <i class="fa-solid fa-save mr-1 text-xs"></i>
+            Save nickname
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Import Accounts Modal -->
+    <div
+      id="import-accounts-modal"
+      class="fixed inset-0 bg-black/50 items-center justify-center z-50 hidden"
+    >
+      <div class="bg-white rounded-lg p-6 w-full max-w-lg mx-4 shadow-xl">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="text-lg font-bold text-gray-900">Import account data</h3>
+          <button
+            id="close-import-modal-btn"
+            class="text-gray-400 hover:text-gray-600"
+          >
+            <i class="fa-solid fa-times"></i>
+          </button>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1"
+              >Select JSON file:</label
+            >
+            <input
+              type="file"
+              id="import-file-input"
+              accept=".json"
+              class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1"
+              >Or paste JSON content:</label
+            >
+            <textarea
+              id="import-json-textarea"
+              rows="8"
+              class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              placeholder='{"accounts": {...}, "settings": {...}}'
+            ></textarea>
+          </div>
+        </div>
+
+        <div class="flex space-x-3 mt-6">
+          <button
+            id="cancel-import-btn"
+            class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-medium px-4 py-2 rounded-lg transition-all duration-200 text-sm"
+          >
+            Cancel
+          </button>
+          <button
+            id="confirm-import-btn"
+            class="flex-1 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white font-medium px-4 py-2 rounded-lg transition-all duration-200 text-sm"
+          >
+            Import Data
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Edit Account Modal -->
+    <div
+      id="edit-account-modal"
+      class="fixed inset-0 bg-black/50 items-center justify-center z-50 hidden"
+    >
+      <div class="bg-white rounded-lg p-6 w-full max-w-md mx-4 shadow-xl">
+        <div class="flex justify-between items-center mb-4">
+          <h3
+            class="text-lg font-bold text-gray-900"
+            data-i18n="editAccountTitle"
+          >
+            Edit account
+          </h3>
+          <button
+            id="close-edit-modal-btn"
+            class="text-gray-400 hover:text-gray-600"
+          >
+            <i class="fa-solid fa-times"></i>
+          </button>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">
+              <i class="fa-solid fa-user mr-1 text-indigo-600"></i>
+              <span data-i18n="displayNameLabel">Display name:</span>
+            </label>
+            <input
+              type="text"
+              id="edit-account-name-input"
+              readonly
+              class="w-full border border-gray-200 rounded-lg px-3 py-2 bg-gray-100 text-gray-600 cursor-not-allowed"
+              placeholder="Name from Google Cloud Skills Boost"
+            />
+            <p class="text-xs text-gray-500 mt-1">
+              <i class="fa-solid fa-info-circle mr-1"></i>
+              <span data-i18n="displayNameInfo"
+                >Display name is taken from Google Cloud Skills Boost and cannot
+                be edited</span
+              >
+            </p>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">
+              <i class="fa-solid fa-tag mr-1 text-indigo-600"></i>
+              <span data-i18n="nicknameLabel">Nickname:</span>
+            </label>
+            <input
+              type="text"
+              id="edit-account-nickname-input"
+              class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              data-i18n="[placeholder]enterNicknamePlaceholder"
+              placeholder="Enter nickname for easy identification..."
+            />
+            <p class="text-xs text-gray-500 mt-1">
+              <i class="fa-solid fa-lightbulb mr-1"></i>
+              <span data-i18n="nicknameExample"
+                >Example: "Main account", "Work account", "Study
+                account"...</span
+              >
             </p>
           </div>
         </div>
-      </div>
 
-      <!-- Error State -->
-      <div id="error-profile" class="hidden">
-        <div class="bg-red-50 border border-red-200 rounded-lg p-4 flex flex-col">
-          <div class="flex items-center mb-2">
-            <i class="fa-solid fa-exclamation-triangle text-red-600 mr-2"></i>
-            <span id="error-title" class="text-sm font-medium text-red-800">An error occurred</span>
-          </div>
-          <p id="profile-error-message" class="text-sm text-red-700 mb-2"></p>
-          <!-- Switch button will be inserted here by JS after error-message -->
+        <div class="flex space-x-3 mt-6">
+          <button
+            id="cancel-edit-account-btn"
+            class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-medium px-4 py-2 rounded-lg transition-all duration-200 text-sm"
+          >
+            <span data-i18n="cancelButton">Cancel</span>
+          </button>
+          <button
+            id="confirm-edit-account-btn"
+            class="flex-1 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white font-medium px-4 py-2 rounded-lg transition-all duration-200 text-sm"
+          >
+            <span data-i18n="saveChangesButton">Save changes</span>
+          </button>
         </div>
-      </div>
-
-      <!-- Action Buttons -->
-      <div class="flex space-x-3 mt-6 pt-4 border-t border-gray-200">
-        <button id="cancel-add-account-btn"
-          class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-medium px-4 py-2 rounded-lg transition-all duration-200 cursor-pointer text-sm">
-          <i class="fa-solid fa-times mr-1 text-xs"></i>
-          Close
-        </button>
-        <button id="skip-nickname-btn"
-          class="hidden flex-1 bg-gray-500 hover:bg-gray-600 text-white font-medium px-4 py-2 rounded-lg transition-all duration-200 cursor-pointer text-sm">
-          <i class="fa-solid fa-forward mr-1 text-xs"></i>
-          Skip
-        </button>
-        <button id="save-nickname-btn"
-          class="hidden flex-1 bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white font-medium px-4 py-2 rounded-lg transition-all duration-200 cursor-pointer text-sm">
-          <i class="fa-solid fa-save mr-1 text-xs"></i>
-          Save nickname
-        </button>
       </div>
     </div>
-  </div>
 
-  <!-- Import Accounts Modal -->
-  <div id="import-accounts-modal" class="fixed inset-0 bg-black/50 items-center justify-center z-50 hidden">
-    <div class="bg-white rounded-lg p-6 w-full max-w-lg mx-4 shadow-xl">
-      <div class="flex justify-between items-center mb-4">
-        <h3 class="text-lg font-bold text-gray-900">Import account data</h3>
-        <button id="close-import-modal-btn" class="text-gray-400 hover:text-gray-600">
-          <i class="fa-solid fa-times"></i>
-        </button>
-      </div>
-
-      <div class="space-y-4">
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">Select JSON file:</label>
-          <input type="file" id="import-file-input" accept=".json"
-            class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
-        </div>
-
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">Or paste JSON content:</label>
-          <textarea id="import-json-textarea" rows="8"
-            class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-            placeholder='{"accounts": {...}, "settings": {...}}'></textarea>
-        </div>
-      </div>
-
-      <div class="flex space-x-3 mt-6">
-        <button id="cancel-import-btn"
-          class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-medium px-4 py-2 rounded-lg transition-all duration-200 text-sm">
-          Cancel
-        </button>
-        <button id="confirm-import-btn"
-          class="flex-1 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white font-medium px-4 py-2 rounded-lg transition-all duration-200 text-sm">
-          Import Data
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Edit Account Modal -->
-  <div id="edit-account-modal" class="fixed inset-0 bg-black/50 items-center justify-center z-50 hidden">
-    <div class="bg-white rounded-lg p-6 w-full max-w-md mx-4 shadow-xl">
-      <div class="flex justify-between items-center mb-4">
-        <h3 class="text-lg font-bold text-gray-900" data-i18n="editAccountTitle">Edit account</h3>
-        <button id="close-edit-modal-btn" class="text-gray-400 hover:text-gray-600">
-          <i class="fa-solid fa-times"></i>
-        </button>
-      </div>
-
-      <div class="space-y-4">
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">
-            <i class="fa-solid fa-user mr-1 text-indigo-600"></i>
-            <span data-i18n="displayNameLabel">Display name:</span>
-          </label>
-          <input type="text" id="edit-account-name-input" readonly
-            class="w-full border border-gray-200 rounded-lg px-3 py-2 bg-gray-100 text-gray-600 cursor-not-allowed"
-            placeholder="Name from Google Cloud Skills Boost">
-          <p class="text-xs text-gray-500 mt-1">
-            <i class="fa-solid fa-info-circle mr-1"></i>
-            <span data-i18n="displayNameInfo">Display name is taken from Google Cloud Skills Boost and cannot be
-              edited</span>
-          </p>
-        </div>
-
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">
-            <i class="fa-solid fa-tag mr-1 text-indigo-600"></i>
-            <span data-i18n="nicknameLabel">Nickname:</span>
-          </label>
-          <input type="text" id="edit-account-nickname-input"
-            class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-            data-i18n="[placeholder]enterNicknamePlaceholder" placeholder="Enter nickname for easy identification...">
-          <p class="text-xs text-gray-500 mt-1">
-            <i class="fa-solid fa-lightbulb mr-1"></i>
-            <span data-i18n="nicknameExample">Example: "Main account", "Work account", "Study account"...</span>
-          </p>
-        </div>
-      </div>
-
-      <div class="flex space-x-3 mt-6">
-        <button id="cancel-edit-account-btn"
-          class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-medium px-4 py-2 rounded-lg transition-all duration-200 text-sm">
-          <span data-i18n="cancelButton">Cancel</span>
-        </button>
-        <button id="confirm-edit-account-btn"
-          class="flex-1 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white font-medium px-4 py-2 rounded-lg transition-all duration-200 text-sm">
-          <span data-i18n="saveChangesButton">Save changes</span>
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <script type="module" src="main.tsx"></script>
-</body>
-
+    <script type="module" src="main.tsx"></script>
+  </body>
 </html>

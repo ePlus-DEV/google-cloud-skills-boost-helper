@@ -676,9 +676,7 @@ const AccountService = {
    *
    * @param settings - Partial global settings to merge and persist.
    */
-  updateSettings(
-    settings: Partial<AccountsData["settings"]>,
-  ): Promise<void> {
+  updateSettings(settings: Partial<AccountsData["settings"]>): Promise<void> {
     return serializeAccountMutation(async () => {
       const data = await this.getAccountsData();
       data.settings = { ...data.settings, ...settings };

@@ -82,7 +82,7 @@ describe("OptionsService account management fixes", () => {
     const card = OptionsService.createAccountCard(
       {
         id: 'acc"1',
-        name: '<script>alert(1)</script>',
+        name: "<script>alert(1)</script>",
         nickname: '<img src=x onerror="alert(2)">',
         profileUrl: "https://www.skills.google/public_profiles/abc",
         createdAt: "2026-01-01T00:00:00.000Z",

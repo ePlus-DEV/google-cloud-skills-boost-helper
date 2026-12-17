@@ -812,10 +812,7 @@ class SearchService {
     if (pageMatch) {
       const gspId = pageMatch[0].toUpperCase();
       if (import.meta.env.MODE === "development") {
-        console.info(
-          "[LabService] ✓ Extracted GSP ID from page text:",
-          gspId,
-        );
+        console.info("[LabService] ✓ Extracted GSP ID from page text:", gspId);
       }
       return gspId;
     }

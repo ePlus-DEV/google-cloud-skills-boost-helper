@@ -117,7 +117,10 @@ const ApiClient = (() => {
           const looseMatches = validPosts.filter((post) => {
             const titleLower = post.title.toLowerCase();
             const slugLower = post.slug.toLowerCase();
-            if (courseId && (titleLower.includes(courseId) || slugLower.includes(courseId))) {
+            if (
+              courseId &&
+              (titleLower.includes(courseId) || slugLower.includes(courseId))
+            ) {
               return true;
             }
             return distinctiveWords.some(

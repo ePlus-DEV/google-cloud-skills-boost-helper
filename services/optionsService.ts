@@ -157,14 +157,18 @@ const OptionsService = {
         ? calculateFacilitatorBonus(account.arcadeData?.faciCounts)
         : 0;
     const finalPoints = (arcadePoints || 0) + (facilitatorBonus || 0);
-    const activeLabel = escapeHtmlContent(browser.i18n.getMessage("statusActive"));
+    const activeLabel = escapeHtmlContent(
+      browser.i18n.getMessage("statusActive"),
+    );
     const facilitatorLabel = escapeHtmlContent(
       browser.i18n.getMessage("labelFacilitatorProgram"),
     );
     const nicknameLabel = escapeHtmlContent(
       browser.i18n.getMessage("labelNickname"),
     );
-    const pointsLabel = escapeHtmlContent(browser.i18n.getMessage("textPoints"));
+    const pointsLabel = escapeHtmlContent(
+      browser.i18n.getMessage("textPoints"),
+    );
     const updatedLabel = escapeHtmlContent(
       browser.i18n.getMessage("labelUpdated"),
     );

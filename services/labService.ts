@@ -72,7 +72,10 @@ const LabService = {
           bestMatchTitle = best.title || null;
           if (import.meta.env.DEV) {
             console.info("[LabService] Found best match URL:", bestMatchUrl);
-            console.info("[LabService] Found best match title:", bestMatchTitle);
+            console.info(
+              "[LabService] Found best match title:",
+              bestMatchTitle,
+            );
           }
         }
       } else if (import.meta.env.DEV) {

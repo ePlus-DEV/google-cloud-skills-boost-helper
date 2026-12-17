@@ -8,10 +8,7 @@ import { MARKDOWN_CONFIG } from "../utils/config";
 import type { Account, ArcadeData } from "../types";
 import sendRuntimeMessage from "./runtimeMessage";
 
-import {
-  escapeHtmlContent,
-  sanitizeProfileImageUrl,
-} from "../utils/domUtils";
+import { escapeHtmlContent, sanitizeProfileImageUrl } from "../utils/domUtils";
 import {
   resetFacilitatorRulesToFallback,
   syncFacilitatorRulesFromApi,
@@ -483,7 +480,10 @@ const PopupService = {
       if (isSameActiveAccount) {
         await this.restoreCachedDataOrShowError(cachedArcadeData).catch(
           (restoreError) => {
-            console.debug("Failed to restore cached arcade data:", restoreError);
+            console.debug(
+              "Failed to restore cached arcade data:",
+              restoreError,
+            );
             PopupUIService.showErrorState();
           },
         );

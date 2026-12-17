@@ -86,7 +86,10 @@ export default defineContentScript({
      * @returns The eligible field or null when the dialog is not available.
      */
     function codeField(): HTMLInputElement | null {
-      if (!currentGameId || arcadeGameIdFromUrl(location.href) !== currentGameId) {
+      if (
+        !currentGameId ||
+        arcadeGameIdFromUrl(location.href) !== currentGameId
+      ) {
         return null;
       }
       return findAccessCodeInput(
@@ -129,7 +132,9 @@ export default defineContentScript({
      *
      * @param targetGameId - Numeric Google Skills game identifier.
      */
-    async function lookupSuggestionForGame(targetGameId: string): Promise<void> {
+    async function lookupSuggestionForGame(
+      targetGameId: string,
+    ): Promise<void> {
       const sequence = ++lookupSequence;
       try {
         const reply: unknown = await browser.runtime.sendMessage({

@@ -178,7 +178,10 @@ async function updateExtensionBadge(totalPoints: number): Promise<void> {
           return;
         }
       } catch (err) {
-        console.debug("sendRuntimeMessage failed to request badge update:", err);
+        console.debug(
+          "sendRuntimeMessage failed to request badge update:",
+          err,
+        );
       }
     }
 
