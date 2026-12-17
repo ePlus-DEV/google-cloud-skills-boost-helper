@@ -64,7 +64,9 @@ describe("BackToTopService", () => {
     expect(button?.style.color).toBe("rgb(248, 250, 252)");
 
     expect(invalidatedCallback).not.toBeNull();
-    invalidatedCallback!();
+    if (invalidatedCallback) {
+      (invalidatedCallback as () => void)();
+    }
 
     expect(document.getElementById("eplus-back-to-top-float")).toBeNull();
 
@@ -100,7 +102,11 @@ describe("BackToTopService", () => {
 
     const floatingContainer = document.getElementById(
       "eplus-back-to-top-float",
-    )!;
+    );
+    expect(floatingContainer).not.toBeNull();
+    if (!floatingContainer) {
+      throw new Error("Expected floating BackToTop container");
+    }
     expect(floatingContainer.style.visibility).toBe("hidden");
 
     Object.defineProperty(shadowScrollBox, "scrollTop", {
@@ -114,7 +120,9 @@ describe("BackToTopService", () => {
     expect(floatingContainer.style.opacity).toBe("1");
     expect(floatingContainer.style.visibility).toBe("visible");
 
-    floatingContainer.querySelector("button")!.click();
+    const triggerButton = floatingContainer.querySelector("button");
+    expect(triggerButton).not.toBeNull();
+    triggerButton?.click();
     expect(scrollToSpy).toHaveBeenCalledWith({
       top: 0,
       behavior: "smooth",
@@ -158,8 +166,9 @@ describe("BackToTopService", () => {
 
     const floatingContainer = document.getElementById(
       "eplus-back-to-top-float",
-    )!;
-    expect(floatingContainer.style.opacity).toBe("1");
-    expect(floatingContainer.style.visibility).toBe("visible");
+    );
+    expect(floatingContainer).not.toBeNull();
+    expect(floatingContainer?.style.opacity).toBe("1");
+    expect(floatingContainer?.style.visibility).toBe("visible");
   });
 });

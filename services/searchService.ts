@@ -284,11 +284,7 @@ class SearchService {
       this.MONTH_YEAR_ID_PATTERN.test(id),
     );
 
-    if (monthYear1 && monthYear2 && monthYear1 !== monthYear2) {
-      return false; // Different month/year are not compatible
-    }
-
-    return true;
+    return !(monthYear1 && monthYear2 && monthYear1 !== monthYear2);
   }
 
   /**

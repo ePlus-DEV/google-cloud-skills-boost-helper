@@ -5,10 +5,22 @@ const PROFILE_URL_EXAMPLE =
 
 type MessageKey = Parameters<typeof browser.i18n.getMessage>[0];
 
+/**
+ * Look up a localized string for the provided i18n message key.
+ *
+ * @param key - Message catalog key to resolve.
+ * @returns Localized message string.
+ */
 function getMessage(key: MessageKey): string {
   return browser.i18n.getMessage(key);
 }
 
+/**
+ * Return or lazily create the live validation helper container below the profile URL field.
+ *
+ * @param input - Profile URL input element inside the add-account modal.
+ * @returns Existing or newly appended status helper element.
+ */
 function ensureHelper(input: HTMLInputElement): HTMLElement {
   const existing = document.getElementById("account-url-helper");
   if (existing) return existing;
@@ -23,6 +35,13 @@ function ensureHelper(input: HTMLInputElement): HTMLElement {
   return helper;
 }
 
+/**
+ * Synchronize disabled/busy styling and ARIA attributes on the account submit button.
+ *
+ * @param button - Submit button element inside the add-account modal.
+ * @param enabled - Whether the current URL input is valid.
+ * @param busy - Whether profile creation is currently in flight.
+ */
 function setButtonState(
   button: HTMLButtonElement,
   enabled: boolean,
@@ -41,6 +60,13 @@ function setButtonState(
   }
 }
 
+/**
+ * Validate the profile URL field and update input border classes, helper copy, and button state.
+ *
+ * @param input - Profile URL input element.
+ * @param button - Submit button element.
+ * @param helper - Live status message element below the input.
+ */
 function updateInputState(
   input: HTMLInputElement,
   button: HTMLButtonElement,
@@ -69,12 +95,21 @@ function updateInputState(
   setButtonState(button, isValid);
 }
 
+/**
+ * Transition the add-account modal controls into a loading state while fetching profile data.
+ *
+ * @param button - Submit button element.
+ * @param helper - Live status message element below the input.
+ */
 function setBusyState(button: HTMLButtonElement, helper: HTMLElement): void {
   setButtonState(button, true, true);
   helper.textContent = getMessage("labelAdding");
   helper.className = "mt-2 text-xs text-indigo-700";
 }
 
+/**
+ * Wire validation, keyboard submission, paste normalization, and loading observers on the add-account modal.
+ */
 function enhanceModal(): void {
   const modal = document.getElementById("add-account-modal");
   const input = document.getElementById(
@@ -132,6 +167,9 @@ function enhanceModal(): void {
     setBusyState(button, helper);
   });
 
+  /**
+   * Mirror async loading, error visibility, and nickname-step focus changes back to modal controls.
+   */
   const syncAsyncState = (): void => {
     const isLoading = Boolean(loading && !loading.classList.contains("hidden"));
     const isErrorVisible = Boolean(
@@ -192,6 +230,9 @@ function enhanceModal(): void {
   });
 }
 
+/**
+ * Initialize and maintain UX enhancements on the Options add-account modal across DOM updates.
+ */
 export function initAccountCreationUX(): void {
   enhanceModal();
 

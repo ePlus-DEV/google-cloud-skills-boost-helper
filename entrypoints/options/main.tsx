@@ -14,7 +14,9 @@ document.title =
   browser.i18n.getMessage("optionsPageTitle") ||
   "Options - Google Cloud Skills Boost Helper";
 
-// Function to localize elements with data-i18n attributes
+/**
+ * Translate text nodes and attributes for every `[data-i18n]` element on the Options page.
+ */
 function localizeElements() {
   const elements = document.querySelectorAll("[data-i18n]");
   for (const element of elements) {
@@ -65,6 +67,9 @@ async function showBrowserStoreBadge(): Promise<void> {
   }
 }
 
+/**
+ * Initialize Options localization, store badge visibility, settings service, and UI controls.
+ */
 async function initializeOptionsPage() {
   localizeElements();
   await showBrowserStoreBadge();

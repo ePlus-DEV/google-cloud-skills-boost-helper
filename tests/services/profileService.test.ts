@@ -1,6 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ProfileService from "../../services/profileService";
 
+/**
+ * Query a required element in the test document or throw clearly if missing.
+ *
+ * @param selector - CSS selector for the expected element.
+ * @returns Matching typed element.
+ * @throws Error when the element does not exist.
+ */
+function requireDocumentElement<T extends Element>(selector: string): T {
+  const matched = document.querySelector<T>(selector);
+  if (!matched) {
+    throw new Error(`Expected element matching "${selector}"`);
+  }
+  return matched;
+}
+
 describe("ProfileService", () => {
   beforeEach(() => {
     document.body.innerHTML = "";
@@ -24,7 +39,7 @@ describe("ProfileService", () => {
       `;
 
       const observedEvents: string[] = [];
-      const formElement = document.querySelector(".simple_form.edit_user")!;
+      const formElement = requireDocumentElement(".simple_form.edit_user");
       formElement.addEventListener("input", () => observedEvents.push("input"));
       formElement.addEventListener("change", () =>
         observedEvents.push("change"),
@@ -32,9 +47,9 @@ describe("ProfileService", () => {
 
       ProfileService.setupPublicProfile();
 
-      const checkbox = document.querySelector<HTMLInputElement>(
+      const checkbox = requireDocumentElement<HTMLInputElement>(
         "#public_profile_checked",
-      )!;
+      );
       expect(checkbox.checked).toBe(true);
       expect(observedEvents).toEqual(["input", "change"]);
 
@@ -75,7 +90,7 @@ describe("ProfileService", () => {
   describe("handleAutoScroll", () => {
     it("smoothly scrolls to #public-profile when the location hash matches", () => {
       document.body.innerHTML = `<section id="public-profile"></section>`;
-      const section = document.querySelector<HTMLElement>("#public-profile")!;
+      const section = requireDocumentElement<HTMLElement>("#public-profile");
       vi.spyOn(section, "getBoundingClientRect").mockReturnValue({
         top: 320,
       } as DOMRect);

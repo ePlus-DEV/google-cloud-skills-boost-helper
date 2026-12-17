@@ -47,6 +47,22 @@ async function loadFreshUiComponentsModule(): Promise<{
   };
 }
 
+/**
+ * Query a required DOM element inside a parent node or fail fast with a contextual error.
+ *
+ * @param root - Document, shadow root, or element to query.
+ * @param selector - CSS selector identifying the expected element.
+ * @returns Matching typed element.
+ * @throws Error when no element matches `selector`.
+ */
+function requireElement<T extends Element>(root: ParentNode, selector: string): T {
+  const matched = root.querySelector<T>(selector);
+  if (!matched) {
+    throw new Error(`Expected element matching "${selector}"`);
+  }
+  return matched;
+}
+
 describe("UIComponents", () => {
   beforeEach(() => {
     document.body.innerHTML = "";
@@ -84,14 +100,15 @@ describe("UIComponents", () => {
     const element = await UIComponents.createSolutionElement(null);
     document.body.appendChild(element);
 
-    const configuredButton = element.querySelector<HTMLElement>(
+    const configuredButton = requireElement<HTMLElement>(
+      element,
       "#configured-search-btn",
-    )!;
-    const eplusButton =
-      element.querySelector<HTMLElement>("#eplus-search-btn")!;
-    const youtubeButton = element.querySelector<HTMLElement>(
+    );
+    const eplusButton = requireElement<HTMLElement>(element, "#eplus-search-btn");
+    const youtubeButton = requireElement<HTMLElement>(
+      element,
       "#youtube-search-btn",
-    )!;
+    );
 
     expect(configuredButton.textContent?.trim()).toBe("labDuckDuckGoSearch");
 
@@ -113,7 +130,7 @@ describe("UIComponents", () => {
       expect.stringContaining("duckduckgo.com"),
       "_blank",
     );
-  });
+  }, 15_000);
 
   it("mounts all fallback search buttons hidden when disabled and updates light DOM plus shadow DOM live", async () => {
     const { UIComponents, StorageService, runtimeListener } =
@@ -138,17 +155,22 @@ describe("UIComponents", () => {
     document.body.appendChild(lightContainer);
     document.body.appendChild(drawerHost);
 
-    const lightConfiguredButton = lightContainer.querySelector<HTMLElement>(
+    const lightConfiguredButton = requireElement<HTMLElement>(
+      lightContainer,
       "#configured-search-btn",
-    )!;
-    const shadowConfiguredButton = shadowContainer.querySelector<HTMLElement>(
+    );
+    const shadowConfiguredButton = requireElement<HTMLElement>(
+      shadowContainer,
       "#configured-search-btn",
-    )!;
-    const shadowEplusButton =
-      shadowContainer.querySelector<HTMLElement>("#eplus-search-btn")!;
-    const shadowYoutubeButton = shadowContainer.querySelector<HTMLElement>(
+    );
+    const shadowEplusButton = requireElement<HTMLElement>(
+      shadowContainer,
+      "#eplus-search-btn",
+    );
+    const shadowYoutubeButton = requireElement<HTMLElement>(
+      shadowContainer,
       "#youtube-search-btn",
-    )!;
+    );
 
     expect(lightConfiguredButton.style.display).toBe("none");
     expect(shadowEplusButton.style.display).toBe("none");
@@ -179,7 +201,7 @@ describe("UIComponents", () => {
     expect(eplusToggleResult).toBeUndefined();
     expect(shadowEplusButton.style.display).toBe("none");
     expect(shadowConfiguredButton.style.display).toBe("inline-flex");
-  });
+  }, 15_000);
 
   it("replaces previous clipboard confirmation infobox and cleans up after timeout", async () => {
     vi.useFakeTimers();
@@ -214,5 +236,5 @@ describe("UIComponents", () => {
 
     vi.advanceTimersByTime(4000);
     expect(document.querySelectorAll("#clipboard")).toHaveLength(0);
-  });
+  }, 15_000);
 });

@@ -28,6 +28,167 @@ function serializeAccountMutation<T>(operation: () => Promise<T>): Promise<T> {
 }
 
 /**
+ * Parse and validate the top-level structure of an imported accounts JSON string.
+ *
+ * @param jsonData - Raw JSON string supplied by account import.
+ * @returns Parsed `AccountsData` structure containing an `accounts` map.
+ * @throws Error when JSON is malformed or missing a valid `accounts` object.
+ */
+function parseValidatedAccountsPayload(jsonData: string): AccountsData {
+  const importedData = JSON.parse(jsonData) as AccountsData;
+  if (
+    !importedData ||
+    typeof importedData !== "object" ||
+    !importedData.accounts ||
+    typeof importedData.accounts !== "object" ||
+    Array.isArray(importedData.accounts)
+  ) {
+    throw new Error("Invalid accounts data structure");
+  }
+  return importedData;
+}
+
+/**
+ * Build a lookup map keyed by canonical profile ID and lowercased profile URL.
+ *
+ * @param accounts - Record of existing stored accounts.
+ * @returns Lookup map matching incoming profiles against existing entries.
+ */
+function buildExistingAccountLookup(
+  accounts: Record<string, Account>,
+): Map<string, Account> {
+  const existingByKey = new Map<string, Account>();
+  for (const existing of Object.values(accounts)) {
+    if (!existing?.profileUrl) continue;
+    const profileId = extractProfileId(existing.profileUrl);
+    if (profileId) existingByKey.set(`id:${profileId}`, existing);
+    existingByKey.set(`url:${existing.profileUrl.toLowerCase()}`, existing);
+  }
+  return existingByKey;
+}
+
+/**
+ * Type guard checking whether an imported entry has required non-empty name and URL fields.
+ *
+ * @param candidate - Unknown record from imported `accounts` map.
+ * @returns True when `candidate` contains valid `name` and `profileUrl` strings.
+ */
+function isValidImportAccountCandidate(
+  candidate: unknown,
+): candidate is Account {
+  if (!candidate || typeof candidate !== "object") return false;
+  const record = candidate as Partial<Account>;
+  return (
+    typeof record.name === "string" &&
+    Boolean(record.name.trim()) &&
+    typeof record.profileUrl === "string" &&
+    Boolean(record.profileUrl.trim())
+  );
+}
+
+/**
+ * Copy missing Arcade data and nickname from an imported duplicate onto the existing account.
+ *
+ * @param existingAccount - Currently stored account matching the same profile.
+ * @param importedAccount - Imported account record carrying fallback metadata.
+ */
+function mergeDuplicateImportedAccount(
+  existingAccount: Account,
+  importedAccount: Account,
+): void {
+  if (!existingAccount.arcadeData && importedAccount.arcadeData) {
+    existingAccount.arcadeData = importedAccount.arcadeData;
+  }
+  if (!existingAccount.nickname && importedAccount.nickname) {
+    existingAccount.nickname = importedAccount.nickname;
+  }
+}
+
+/**
+ * Construct a normalized account record ready for persistence from an imported entry.
+ *
+ * @param newId - Newly generated unique account ID.
+ * @param importedAccount - Validated imported account entry.
+ * @param canonicalUrl - Canonicalized Skills Boost profile URL.
+ * @param timestamp - Fallback ISO timestamp for missing audit dates.
+ * @returns Normalized `Account` object.
+ */
+function buildImportedAccountRecord(
+  newId: string,
+  importedAccount: Account,
+  canonicalUrl: string,
+  timestamp: string,
+): Account {
+  const createdAt =
+    typeof importedAccount.createdAt === "string" && importedAccount.createdAt
+      ? importedAccount.createdAt
+      : timestamp;
+  const lastUsed =
+    typeof importedAccount.lastUsed === "string" && importedAccount.lastUsed
+      ? importedAccount.lastUsed
+      : timestamp;
+  return {
+    ...importedAccount,
+    id: newId,
+    name: importedAccount.name.trim(),
+    profileUrl: canonicalUrl,
+    facilitatorProgram: importedAccount.facilitatorProgram ?? true,
+    createdAt,
+    lastUsed,
+  };
+}
+
+/**
+ * Merge validated imported accounts into the cloned `AccountsData` payload while avoiding duplicates.
+ *
+ * @param mergedData - Target accounts container updated in place.
+ * @param importedAccounts - Raw accounts dictionary from import JSON.
+ * @param generateAccountId - Callback creating unique IDs for newly added accounts.
+ * @returns Number of valid accounts imported or merged.
+ */
+function mergeImportedAccountsIntoData(
+  mergedData: AccountsData,
+  importedAccounts: Record<string, Account>,
+  generateAccountId: () => string,
+): number {
+  const existingByKey = buildExistingAccountLookup(mergedData.accounts);
+  const now = new Date().toISOString();
+  let importedCount = 0;
+
+  for (const rawAccount of Object.values(importedAccounts)) {
+    if (!isValidImportAccountCandidate(rawAccount)) continue;
+
+    const canonicalUrl =
+      canonicalizeProfileUrl(rawAccount.profileUrl) ||
+      rawAccount.profileUrl.trim();
+    const profileId = extractProfileId(canonicalUrl);
+    const duplicate =
+      (profileId ? existingByKey.get(`id:${profileId}`) : undefined) ??
+      existingByKey.get(`url:${canonicalUrl.toLowerCase()}`);
+
+    if (duplicate) {
+      mergeDuplicateImportedAccount(duplicate, rawAccount);
+      importedCount++;
+      continue;
+    }
+
+    const newId = generateAccountId();
+    const normalizedAccount = buildImportedAccountRecord(
+      newId,
+      rawAccount,
+      canonicalUrl,
+      now,
+    );
+    mergedData.accounts[newId] = normalizedAccount;
+    if (profileId) existingByKey.set(`id:${profileId}`, normalizedAccount);
+    existingByKey.set(`url:${canonicalUrl.toLowerCase()}`, normalizedAccount);
+    importedCount++;
+  }
+
+  return importedCount;
+}
+
+/**
  * Service to handle multiple accounts management
  */
 const AccountService = {
@@ -542,20 +703,7 @@ const AccountService = {
   importAccounts(jsonData: string): Promise<boolean> {
     return serializeAccountMutation(async () => {
       try {
-        const importedData = JSON.parse(jsonData) as AccountsData;
-
-        // Validate the structure
-        if (
-          !importedData ||
-          typeof importedData !== "object" ||
-          !importedData.accounts ||
-          typeof importedData.accounts !== "object" ||
-          Array.isArray(importedData.accounts)
-        ) {
-          throw new Error("Invalid accounts data structure");
-        }
-
-        // Get current data and merge
+        const importedData = parseValidatedAccountsPayload(jsonData);
         const currentData = await this.getAccountsData();
         const importedSettings =
           importedData.settings && typeof importedData.settings === "object"
@@ -567,78 +715,11 @@ const AccountService = {
           settings: { ...currentData.settings, ...importedSettings },
         };
 
-        // Track existing profile identifiers to avoid creating duplicate profiles on import.
-        const existingByKey = new Map<string, Account>();
-        for (const existing of Object.values(mergedData.accounts)) {
-          if (!existing?.profileUrl) continue;
-          const profileId = extractProfileId(existing.profileUrl);
-          if (profileId) existingByKey.set(`id:${profileId}`, existing);
-          existingByKey.set(
-            `url:${existing.profileUrl.toLowerCase()}`,
-            existing,
-          );
-        }
-
-        const now = new Date().toISOString();
-        let importedCount = 0;
-
-        for (const rawAccount of Object.values(importedData.accounts)) {
-          if (
-            !rawAccount ||
-            typeof rawAccount !== "object" ||
-            typeof rawAccount.name !== "string" ||
-            !rawAccount.name.trim() ||
-            typeof rawAccount.profileUrl !== "string" ||
-            !rawAccount.profileUrl.trim()
-          ) {
-            continue;
-          }
-
-          const canonicalUrl =
-            canonicalizeProfileUrl(rawAccount.profileUrl) ||
-            rawAccount.profileUrl.trim();
-          const profileId = extractProfileId(canonicalUrl);
-          const duplicate =
-            (profileId ? existingByKey.get(`id:${profileId}`) : undefined) ??
-            existingByKey.get(`url:${canonicalUrl.toLowerCase()}`);
-
-          if (duplicate) {
-            if (!duplicate.arcadeData && rawAccount.arcadeData) {
-              duplicate.arcadeData = rawAccount.arcadeData;
-            }
-            if (!duplicate.nickname && rawAccount.nickname) {
-              duplicate.nickname = rawAccount.nickname;
-            }
-            importedCount++;
-            continue;
-          }
-
-          const newId = this.generateAccountId();
-          const normalizedAccount: Account = {
-            ...rawAccount,
-            id: newId,
-            name: rawAccount.name.trim(),
-            profileUrl: canonicalUrl,
-            facilitatorProgram: rawAccount.facilitatorProgram ?? true,
-            createdAt:
-              typeof rawAccount.createdAt === "string" && rawAccount.createdAt
-                ? rawAccount.createdAt
-                : now,
-            lastUsed:
-              typeof rawAccount.lastUsed === "string" && rawAccount.lastUsed
-                ? rawAccount.lastUsed
-                : now,
-          };
-          mergedData.accounts[newId] = normalizedAccount;
-          if (profileId) {
-            existingByKey.set(`id:${profileId}`, normalizedAccount);
-          }
-          existingByKey.set(
-            `url:${canonicalUrl.toLowerCase()}`,
-            normalizedAccount,
-          );
-          importedCount++;
-        }
+        const importedCount = mergeImportedAccountsIntoData(
+          mergedData,
+          importedData.accounts,
+          () => this.generateAccountId(),
+        );
 
         if (
           importedCount === 0 &&
