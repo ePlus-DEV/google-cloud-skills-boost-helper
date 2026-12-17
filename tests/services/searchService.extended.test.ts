@@ -148,6 +148,77 @@ describe("SearchService.findBestMatchUrl - extended", () => {
     expect(result).toBeDefined();
     expect(result).toMatch(/networking-101-gsp016/);
   });
+
+  it("does not return unrelated posts[0] when all candidates fail validation", () => {
+    const posts = [
+      {
+        id: "0",
+        title: "Unrelated Networking Lab - GSP999",
+        url: "https://example.com/unrelated-gsp999",
+        slug: "unrelated-gsp999",
+        datePublished: "",
+      },
+    ];
+    const result = SearchService.findBestMatchUrl(
+      posts,
+      "Arcade Quiz Week 1 2025",
+    );
+    expect(result).toBeNull();
+  });
+
+  it("does not confuse partial course IDs in fallback matching", () => {
+    const posts = [
+      {
+        id: "0",
+        title: "Completely Different Course - GSP120",
+        url: "https://example.com/gsp120",
+        slug: "gsp120",
+        datePublished: "",
+      },
+    ];
+    const result = SearchService.findBestMatchUrl(
+      posts,
+      "Intro Lab - GSP12",
+    );
+    expect(result).toBeNull();
+  });
+
+  it("does not treat non-month words before years as incompatible months", () => {
+    const posts = [
+      {
+        id: "0",
+        title: "Google Cloud Arcade 2025 Challenge",
+        url: "https://example.com/arcade-2025",
+        slug: "arcade-2025",
+        datePublished: "",
+      },
+    ];
+    const result = SearchService.findBestMatchUrl(
+      posts,
+      "Google Cloud Boost 2025 Challenge",
+    );
+    expect(result).toContain("arcade-2025");
+  });
+
+  it("preserves matched title when post URL is relative", () => {
+    const posts = [
+      {
+        id: "0",
+        title: "Deploy a Kubernetes Cluster",
+        url: "/deploy-k8s",
+        slug: "deploy-k8s",
+        datePublished: "",
+      },
+    ];
+    const match = SearchService.findBestMatch(
+      posts,
+      "Deploy a Kubernetes Cluster",
+    );
+    expect(match).toEqual({
+      url: expect.stringMatching(/^\/deploy-k8s\?t=\d+$/),
+      title: "Deploy a Kubernetes Cluster",
+    });
+  });
 });
 
 describe("SearchService.extractQueryText - extended", () => {

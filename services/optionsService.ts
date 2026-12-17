@@ -6,10 +6,18 @@ import PopupUIService from "./popupUIService";
 import MarkdownService from "./markdownService";
 import TourService from "./tourService";
 import ExportService from "./exportService";
-import { calculateFacilitatorBonus } from "./facilitatorService";
+import {
+  calculateFacilitatorBonus,
+  resetFacilitatorRulesToFallback,
+  syncFacilitatorRulesFromApi,
+} from "./facilitatorService";
 import { MARKDOWN_CONFIG } from "../utils/config";
 import { ModalUtils } from "../utils/modalUtils";
-import { DOMUtils } from "../utils/domUtils";
+import {
+  DOMUtils,
+  escapeHtmlContent,
+  sanitizeProfileImageUrl,
+} from "../utils/domUtils";
 import { PreviewUtils } from "../utils/previewUtils";
 import type { ArcadeData, Account, UserDetail } from "../types";
 
@@ -112,7 +120,11 @@ const OptionsService = {
   },
 
   /**
-   * Create account card element
+   * Create sanitized account card element for the Options account list.
+   *
+   * @param account - Account record to render.
+   * @param isActive - Whether this account is currently active.
+   * @returns Constructed card element.
    */
   createAccountCard(account: Account, isActive: boolean): HTMLElement {
     const card = document.createElement("div");
@@ -126,10 +138,18 @@ const OptionsService = {
     const userDetail = account.arcadeData
       ? this.extractUserDetails(account.arcadeData)
       : null;
-    const avatarSrc = userDetail?.profileImage || "";
+    const avatarSrc = sanitizeProfileImageUrl(userDetail?.profileImage);
     const displayName = account.name;
+    const safeDisplayName = escapeHtmlContent(displayName);
+    const safeAccountId = escapeHtmlContent(account.id);
+    const safeAvatarSrc = escapeHtmlContent(avatarSrc);
     const nickname = account.nickname;
+    const safeNickname = nickname ? escapeHtmlContent(nickname) : "";
     const arcadePoints = account.arcadeData?.arcadePoints?.totalPoints || 0;
+    // Hydrate API-provided milestone rules before scoring so Options cards match the popup.
+    if (!syncFacilitatorRulesFromApi(account.arcadeData?.facilitator)) {
+      resetFacilitatorRulesToFallback();
+    }
     // If facilitator program is enabled, compute facilitator bonus and add to total
     const facilitatorBonus =
       account.facilitatorProgram &&
@@ -137,27 +157,33 @@ const OptionsService = {
         ? calculateFacilitatorBonus(account.arcadeData?.faciCounts)
         : 0;
     const finalPoints = (arcadePoints || 0) + (facilitatorBonus || 0);
-    const activeLabel = browser.i18n.getMessage("statusActive");
-    const facilitatorLabel = browser.i18n.getMessage("labelFacilitatorProgram");
-    const nicknameLabel = browser.i18n.getMessage("labelNickname");
-    const pointsLabel = browser.i18n.getMessage("textPoints");
-    const updatedLabel = browser.i18n.getMessage("labelUpdated");
+    const activeLabel = escapeHtmlContent(browser.i18n.getMessage("statusActive"));
+    const facilitatorLabel = escapeHtmlContent(
+      browser.i18n.getMessage("labelFacilitatorProgram"),
+    );
+    const nicknameLabel = escapeHtmlContent(
+      browser.i18n.getMessage("labelNickname"),
+    );
+    const pointsLabel = escapeHtmlContent(browser.i18n.getMessage("textPoints"));
+    const updatedLabel = escapeHtmlContent(
+      browser.i18n.getMessage("labelUpdated"),
+    );
 
     card.innerHTML = `
       <div class="p-4">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-3 flex-1 min-w-0">
             ${
-              avatarSrc
-                ? `<img src="${avatarSrc}" alt="Avatar" class="w-12 h-12 rounded-full border-2 border-white shadow-sm">`
-                : `<div class="w-12 h-12 rounded-full bg-linear-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold text-lg">${displayName
-                    .charAt(0)
-                    .toUpperCase()}</div>`
+              safeAvatarSrc
+                ? `<img src="${safeAvatarSrc}" alt="Avatar" class="w-12 h-12 rounded-full border-2 border-white shadow-sm">`
+                : `<div class="w-12 h-12 rounded-full bg-linear-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold text-lg">${escapeHtmlContent(
+                    displayName.charAt(0).toUpperCase(),
+                  )}</div>`
             }
             
             <div class="flex-1 min-w-0">
               <div class="flex items-center space-x-2">
-                <h4 class="text-lg font-semibold text-gray-900 truncate">${displayName}</h4>
+                <h4 class="text-lg font-semibold text-gray-900 truncate">${safeDisplayName}</h4>
                 ${
                   isActive
                     ? `<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800"><i class="fa-solid fa-check mr-1"></i><span>${activeLabel}</span></span>`
@@ -171,8 +197,8 @@ const OptionsService = {
               </div>
               
               ${
-                nickname
-                  ? `<p class="text-sm text-gray-500 truncate">${nicknameLabel} ${nickname}</p>`
+                safeNickname
+                  ? `<p class="text-sm text-gray-500 truncate">${nicknameLabel} ${safeNickname}</p>`
                   : ""
               }
               
@@ -182,9 +208,11 @@ const OptionsService = {
                   ${finalPoints.toLocaleString()} ${pointsLabel}
                 </span>
                 <span class="text-xs text-gray-400">
-                  ${updatedLabel} ${new Date(
-                    account.lastUsed,
-                  ).toLocaleDateString(browser.i18n.getUILanguage())}
+                  ${updatedLabel} ${escapeHtmlContent(
+                    new Date(account.lastUsed).toLocaleDateString(
+                      browser.i18n.getUILanguage(),
+                    ),
+                  )}
                 </span>
               </div>
             </div>
@@ -193,7 +221,7 @@ const OptionsService = {
           <div class="flex items-center space-x-2 ml-3">
             ${
               !isActive
-                ? `<button class="switch-account-btn bg-indigo-500 hover:bg-indigo-600 text-white px-3 py-2 rounded-lg text-sm font-medium transition duration-200" data-account-id="${account.id}" title="${browser.i18n.getMessage("titleSetDefaultAccount")}">
+                ? `<button class="switch-account-btn bg-indigo-500 hover:bg-indigo-600 text-white px-3 py-2 rounded-lg text-sm font-medium transition duration-200" data-account-id="${safeAccountId}" title="${escapeHtmlContent(browser.i18n.getMessage("titleSetDefaultAccount"))}">
                 <i class="fa-solid fa-star mr-1"></i>
               </button>`
                 : ""
@@ -204,33 +232,23 @@ const OptionsService = {
               account.facilitatorProgram
                 ? "bg-purple-500 hover:bg-purple-600 text-white"
                 : "bg-gray-200 hover:bg-gray-300 text-gray-600"
-            } p-2 rounded-lg transition duration-200" data-account-id="${
-              account.id
-            }" title="${browser.i18n.getMessage("titleToggleFacilitatorProgram")}">
+            } p-2 rounded-lg transition duration-200" data-account-id="${safeAccountId}" title="${escapeHtmlContent(browser.i18n.getMessage("titleToggleFacilitatorProgram"))}">
               <i class="fa-solid fa-chalkboard-teacher"></i>
             </button>
             
-            <button class="update-account-btn text-green-600 hover:text-green-800 p-2 rounded-lg hover:bg-green-50 transition duration-200" data-account-id="${
-              account.id
-            }" title="${browser.i18n.getMessage("titleUpdateAccount")}">
+            <button class="update-account-btn text-green-600 hover:text-green-800 p-2 rounded-lg hover:bg-green-50 transition duration-200" data-account-id="${safeAccountId}" title="${escapeHtmlContent(browser.i18n.getMessage("titleUpdateAccount"))}">
               <i class="fa-solid fa-sync-alt"></i>
             </button>
 
-            <button class="view-profile-btn text-purple-600 hover:text-purple-800 p-2 rounded-lg hover:bg-purple-50 transition duration-200" data-account-id="${
-              account.id
-            }" title="${browser.i18n.getMessage("titleViewPublicProfile")}">
+            <button class="view-profile-btn text-purple-600 hover:text-purple-800 p-2 rounded-lg hover:bg-purple-50 transition duration-200" data-account-id="${safeAccountId}" title="${escapeHtmlContent(browser.i18n.getMessage("titleViewPublicProfile"))}">
               <i class="fa-solid fa-eye"></i>
             </button>
             
-            <button class="edit-account-btn text-blue-600 hover:text-blue-800 p-2 rounded-lg hover:bg-blue-50 transition duration-200" data-account-id="${
-              account.id
-            }" title="${browser.i18n.getMessage("titleEditAccount")}">
+            <button class="edit-account-btn text-blue-600 hover:text-blue-800 p-2 rounded-lg hover:bg-blue-50 transition duration-200" data-account-id="${safeAccountId}" title="${escapeHtmlContent(browser.i18n.getMessage("titleEditAccount"))}">
               <i class="fa-solid fa-edit"></i>
             </button>
             
-            <button class="delete-account-btn text-red-600 hover:text-red-800 p-2 rounded-lg hover:bg-red-50 transition duration-200" data-account-id="${
-              account.id
-            }" title="${browser.i18n.getMessage("titleDeleteAccount")}">
+            <button class="delete-account-btn text-red-600 hover:text-red-800 p-2 rounded-lg hover:bg-red-50 transition duration-200" data-account-id="${safeAccountId}" title="${escapeHtmlContent(browser.i18n.getMessage("titleDeleteAccount"))}">
               <i class="fa-solid fa-trash"></i>
             </button>
           </div>
@@ -1712,7 +1730,12 @@ const OptionsService = {
   },
 
   /**
-   * Show profile fetch error
+   * Show profile fetch error and increment sequence metadata so observers re-sync UI state.
+   *
+   * @param message - Localized error text to show.
+   * @param title - Optional heading for the error banner.
+   * @param showSwitchBtn - Whether to render a quick-switch button for an existing account.
+   * @param existingAccount - Existing account matched by profile URL or ID.
    */
   showProfileError(
     message: string,
@@ -1726,7 +1749,12 @@ const OptionsService = {
     const loadingDiv = document.getElementById("loading-profile");
 
     if (loadingDiv) loadingDiv.classList.add("hidden");
-    if (errorDiv) errorDiv.classList.remove("hidden");
+    if (errorDiv) {
+      errorDiv.classList.remove("hidden");
+      errorDiv.dataset.errorSeq = String(
+        (Number(errorDiv.dataset.errorSeq) || 0) + 1,
+      );
+    }
     if (errorTitle && title) errorTitle.textContent = title;
     if (errorMessage) errorMessage.textContent = message;
 
@@ -1743,6 +1771,8 @@ const OptionsService = {
 
   /**
    * Show option to switch to existing account
+   *
+   * @param existingAccount - Account matching the submitted profile URL.
    */
   showSwitchToExistingAccountOption(existingAccount: Account): void {
     const errorDiv = document.getElementById("error-profile");
@@ -1753,7 +1783,16 @@ const OptionsService = {
       const switchButton = document.createElement("button");
       switchButton.className =
         "mt-1 bg-blue-500 hover:bg-blue-600 text-white font-medium px-4 py-2 rounded-lg transition duration-200";
-      switchButton.innerHTML = `<i class="fa-solid fa-arrow-right mr-1"></i>${browser.i18n.getMessage("switchToAccountNamed", [existingAccount.name])}`;
+      const icon = document.createElement("i");
+      icon.className = "fa-solid fa-arrow-right mr-1";
+      switchButton.append(
+        icon,
+        document.createTextNode(
+          browser.i18n.getMessage("switchToAccountNamed", [
+            existingAccount.name,
+          ]),
+        ),
+      );
 
       switchButton.addEventListener("click", async () => {
         try {
@@ -1867,7 +1906,7 @@ const OptionsService = {
   },
 
   /**
-   * Handle adding a new account
+   * Handle adding a new account from the legacy add-account form.
    */
   async handleAddAccount(): Promise<void> {
     const nameDisplay = document.getElementById(
@@ -1973,7 +2012,11 @@ const OptionsService = {
 
       // Show specific error message if account already exists
       let errorMessage = browser.i18n.getMessage("errorAddAccountGeneric");
-      if (error instanceof Error && error.message.includes("already exists")) {
+      if (
+        error instanceof Error &&
+        (error.message.includes("already exists") ||
+          error.message.includes("đã tồn tại"))
+      ) {
         errorMessage = browser.i18n.getMessage("errorAccountExistsMsgSimple");
       }
       this.showMessage(errorMessage, "error");
@@ -1988,7 +2031,7 @@ const OptionsService = {
   },
 
   /**
-   * Handle editing current account
+   * Handle editing current account nickname and optional facilitator setting.
    */
   async handleEditAccount(): Promise<void> {
     const modal = document.getElementById("edit-account-modal");
@@ -1998,17 +2041,22 @@ const OptionsService = {
 
     const nicknameInput = document.getElementById(
       "edit-account-nickname-input",
-    ) as HTMLInputElement;
+    ) as HTMLInputElement | null;
+    if (!nicknameInput) return;
 
     const facilitatorToggle = document.getElementById(
       "edit-account-facilitator-toggle",
-    ) as HTMLInputElement;
+    ) as HTMLInputElement | null;
+
+    const updates: Partial<Account> = {
+      nickname: nicknameInput.value.trim() || undefined,
+    };
+    if (facilitatorToggle) {
+      updates.facilitatorProgram = facilitatorToggle.checked;
+    }
 
     try {
-      await AccountService.updateAccount(accountId, {
-        nickname: nicknameInput.value.trim() || undefined,
-        facilitatorProgram: facilitatorToggle.checked,
-      });
+      await AccountService.updateAccount(accountId, updates);
 
       await this.loadAccounts();
       try {
@@ -2031,7 +2079,9 @@ const OptionsService = {
   },
 
   /**
-   * Handle deleting account
+   * Prompt confirmation and delete the specified or active account.
+   *
+   * @param accountId - Optional account identifier; defaults to the active account.
    */
   async handleDeleteAccount(accountId?: string): Promise<void> {
     const account = accountId
@@ -2053,37 +2103,43 @@ const OptionsService = {
     const confirmed = await new Promise<boolean>((resolve) => {
       const modal = document.createElement("div");
       modal.className =
-        "fixed inset-0 flex items-center justify-center bg-black bg-opacity-30 z-50";
+        "fixed inset-0 flex items-center justify-center bg-black/30 z-50";
       modal.innerHTML = `
         <div class="bg-white rounded-lg shadow-lg p-6 max-w-sm w-full">
           <div class="mb-4 text-gray-800 font-semibold">
-            ${browser.i18n.getMessage("confirmDeleteAccount", [account.name])}
+            ${escapeHtmlContent(
+              browser.i18n.getMessage("confirmDeleteAccount", [account.name]),
+            )}
           </div>
           <div class="flex justify-end space-x-2">
-            <button id="cancel-delete-account-btn" class="px-4 py-2 rounded bg-gray-200 hover:bg-gray-300 text-gray-700">${browser.i18n.getMessage("btnCancel")}</button>
-            <button id="confirm-delete-account-btn" class="px-4 py-2 rounded bg-red-500 hover:bg-red-600 text-white">${browser.i18n.getMessage("btnDelete")}</button>
+            <button id="cancel-delete-account-btn" class="px-4 py-2 rounded bg-gray-200 hover:bg-gray-300 text-gray-700">${escapeHtmlContent(
+              browser.i18n.getMessage("btnCancel"),
+            )}</button>
+            <button id="confirm-delete-account-btn" class="px-4 py-2 rounded bg-red-500 hover:bg-red-600 text-white">${escapeHtmlContent(
+              browser.i18n.getMessage("btnDelete"),
+            )}</button>
           </div>
         </div>
       `;
       document.body.appendChild(modal);
 
       /**
-       * Remove the confirmation modal from the DOM
+       * Remove the confirmation modal from the DOM.
        */
-      const cleanup = () => {
+      const closeDeleteAccountModal = () => {
         document.body.removeChild(modal);
       };
 
       modal
         .querySelector("#cancel-delete-account-btn")
         ?.addEventListener("click", () => {
-          cleanup();
+          closeDeleteAccountModal();
           resolve(false);
         });
       modal
         .querySelector("#confirm-delete-account-btn")
         ?.addEventListener("click", () => {
-          cleanup();
+          closeDeleteAccountModal();
           resolve(true);
         });
     });

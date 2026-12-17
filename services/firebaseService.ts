@@ -30,8 +30,9 @@ class FirebaseService {
     const isDev =
       import.meta.env.MODE === "development" ||
       import.meta.env.DEV === true ||
-      window.location.hostname === "localhost" ||
-      window.location.hostname === "127.0.0.1";
+      (typeof window !== "undefined" &&
+        (window.location.hostname === "localhost" ||
+          window.location.hostname === "127.0.0.1"));
     const forceRemote = import.meta.env.WXT_FORCE_REMOTE_CONFIG === "true";
     // Include a reference to `this` so class getter lint rule is satisfied
     console.debug(
@@ -120,6 +121,8 @@ class FirebaseService {
     config?: Partial<FirebaseConfig>,
     options?: { forceRemote?: boolean },
   ): Promise<void> {
+    const previousForceRemote = this.forceRemoteSession;
+    const previousLocalStore = { ...this.localConfigStore };
     try {
       if (options?.forceRemote) {
         this.forceRemoteSession = true;
@@ -221,7 +224,6 @@ class FirebaseService {
       // Fetch initial config (force during initialization)
       console.debug("[initialize] Fetching initial config...");
       await this.fetchConfig();
-      this.lastFetchAt = Date.now();
       console.debug("[initialize] Initial fetch completed");
     } catch (error) {
       console.error("❌ Failed to initialize Firebase:", error);
@@ -229,6 +231,10 @@ class FirebaseService {
       // In remote environment, will fallback to defaults
       this.initialized = false;
       this.remoteConfig = null;
+      if (options?.forceRemote) {
+        this.forceRemoteSession = previousForceRemote;
+        this.localConfigStore = previousLocalStore;
+      }
       console.warn("[initialize] Fallback: will use default values");
     }
   }

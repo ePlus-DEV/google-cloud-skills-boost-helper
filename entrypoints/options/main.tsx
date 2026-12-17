@@ -49,10 +49,12 @@ function localizeElements() {
   }
 }
 
-// Show appropriate store badge based on browser
-async function showBrowserStoreBadge() {
-  const chromeBadge = document.getElementById("chrome-store-badge");
-  const firefoxBadge = document.getElementById("firefox-store-badge");
+/**
+ * Reveal the store badge matching the active browser target while hiding the other.
+ */
+async function showBrowserStoreBadge(): Promise<void> {
+  const chromeBadge = document.getElementById("chrome-web-store-badge");
+  const firefoxBadge = document.getElementById("firefox-addon-store");
 
   if (await isFirefox()) {
     chromeBadge?.classList.add("hidden");

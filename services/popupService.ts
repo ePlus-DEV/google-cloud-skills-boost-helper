@@ -8,48 +8,32 @@ import { MARKDOWN_CONFIG } from "../utils/config";
 import type { Account, ArcadeData } from "../types";
 import sendRuntimeMessage from "./runtimeMessage";
 
-/** Escapes HTML special characters to prevent XSS when interpolating untrusted strings. */
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-/**
- * Return a profile image URL only when it uses an approved image scheme.
- */
-function sanitizeProfileImageUrl(value?: string | null): string {
-  if (!value) return "";
-  const normalized = value.trim();
-  if (/^data:image\/(?:avif|gif|jpe?g|png|webp);base64,/iu.test(normalized)) {
-    return normalized;
-  }
-  try {
-    const parsed = new URL(normalized);
-    return ["http:", "https:", "blob:"].includes(parsed.protocol)
-      ? normalized
-      : "";
-  } catch {
-    return "";
-  }
-}
+import {
+  escapeHtmlContent,
+  sanitizeProfileImageUrl,
+} from "../utils/domUtils";
+import {
+  resetFacilitatorRulesToFallback,
+  syncFacilitatorRulesFromApi,
+} from "./facilitatorService";
 
 const PopupService = {
   profileUrl: "",
   currentAccount: null as Account | null,
   SPINNER_CLASS: "animate-spin",
 
+  /**
+   * Initialize popup migration, account selector, cached snapshot rendering, and listeners.
+   */
   async initialize(): Promise<void> {
     // Initialize migration first
     await StorageService.initializeMigration();
 
-    await Promise.all([
-      this.initializeMarkdown(),
-      this.initializeAccountManagement(),
-    ]);
+    // Load account list first without blocking popup hydration on remote Markdown fetches.
+    await this.initializeAccountManagement();
+    this.initializeMarkdown().catch((error) => {
+      console.debug("Popup markdown initialization skipped:", error);
+    });
 
     // Load current account and data
     this.currentAccount = await AccountService.getActiveAccount();
@@ -65,9 +49,16 @@ const PopupService = {
       if (!arcadeData.lastUpdated) {
         arcadeData.lastUpdated = new Date().toISOString();
       }
-      PopupUIService.updateMainUI(
+      if (!syncFacilitatorRulesFromApi(arcadeData.facilitator)) {
+        resetFacilitatorRulesToFallback();
+      }
+      const displayName = this.currentAccount
+        ? this.createAccountDisplayText(this.currentAccount)
+        : undefined;
+      await PopupUIService.updateMainUI(
         arcadeData,
         Boolean(this.currentAccount?.facilitatorProgram),
+        displayName,
       );
       BadgeService.renderBadges(arcadeData.badges || []);
     } else {
@@ -75,7 +66,9 @@ const PopupService = {
       PopupUIService.showLoadingState();
       // Update milestone section even without arcade data
       await PopupUIService.updateMilestoneSection();
-      this.refreshData();
+      this.refreshData().catch((error) => {
+        console.debug("Initial arcade data refresh failed:", error);
+      });
     }
 
     this.setupEventListeners();
@@ -163,14 +156,18 @@ const PopupService = {
 
   /**
    * Create avatar HTML string given display text and optional profile image
+   *
+   * @param displayText - Fallback label for initial avatar and image alt text.
+   * @param profileImage - Candidate avatar image URL.
+   * @returns Sanitized avatar HTML markup.
    */
   createAvatarHTML(displayText: string, profileImage?: string | null): string {
-    const safeDisplayText = escapeHtml(displayText);
-    const safeInitial = escapeHtml(displayText.charAt(0).toUpperCase());
+    const safeDisplayText = escapeHtmlContent(displayText);
+    const safeInitial = escapeHtmlContent(displayText.charAt(0).toUpperCase());
     const safeProfileImage = sanitizeProfileImageUrl(profileImage);
 
     if (safeProfileImage) {
-      return `<img src="${escapeHtml(safeProfileImage)}" alt="${safeDisplayText}" class="w-6 h-6 rounded-full object-cover mr-2 flex-shrink-0" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+      return `<img src="${escapeHtmlContent(safeProfileImage)}" alt="${safeDisplayText}" class="w-6 h-6 rounded-full object-cover mr-2 flex-shrink-0" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
          <div class="w-6 h-6 rounded-full bg-gradient-to-r from-purple-400 to-pink-400 flex items-center justify-center text-white text-xs font-bold mr-2 flex-shrink-0" style="display: none;">
            ${safeInitial}
          </div>`;
@@ -183,6 +180,12 @@ const PopupService = {
 
   /**
    * Create account item element for the dropdown
+   *
+   * @param account - Account record to render.
+   * @param displayText - Resolved label prioritizing nickname.
+   * @param profileImage - Optional avatar URL.
+   * @param isActive - Whether this account is currently active.
+   * @returns Dropdown option element.
    */
   createAccountItem(
     account: Account,
@@ -201,10 +204,10 @@ const PopupService = {
       <div class="flex items-center flex-1 min-w-0">
         ${avatarHTML}
         <div class="min-w-0 flex-1">
-          <div class="text-white/95 text-sm font-medium truncate">${escapeHtml(displayText)}</div>
+          <div class="text-white/95 text-sm font-medium truncate">${escapeHtmlContent(displayText)}</div>
           ${
             account.name !== displayText
-              ? `<div class="text-white/70 text-xs truncate">${escapeHtml(account.name)}</div>`
+              ? `<div class="text-white/70 text-xs truncate">${escapeHtmlContent(account.name)}</div>`
               : ""
           }
         </div>
@@ -336,7 +339,9 @@ const PopupService = {
   },
 
   /**
-   * Switch to a different account
+   * Switch to a different account and refresh popup UI and badge state.
+   *
+   * @param accountId - Target account identifier to activate.
    */
   async switchAccount(accountId: string): Promise<void> {
     const success = await AccountService.setActiveAccount(accountId);
@@ -355,9 +360,13 @@ const PopupService = {
 
         // Refresh data for the new account
         if (account.arcadeData) {
-          PopupUIService.updateMainUI(
+          if (!syncFacilitatorRulesFromApi(account.arcadeData.facilitator)) {
+            resetFacilitatorRulesToFallback();
+          }
+          await PopupUIService.updateMainUI(
             account.arcadeData,
             Boolean(account.facilitatorProgram),
+            this.createAccountDisplayText(account),
           );
           BadgeService.renderBadges(account.arcadeData.badges || []);
         } else {
@@ -396,11 +405,16 @@ const PopupService = {
   /**
    * Refresh arcade data
    */
+  /**
+   * Refresh arcade data for the account active when the request started.
+   */
   async refreshData(): Promise<void> {
     if (!this.profileUrl) {
       return;
     }
 
+    const targetAccountId = this.currentAccount?.id ?? null;
+    const requestProfileUrl = this.profileUrl;
     const cachedArcadeData =
       this.currentAccount?.arcadeData || (await StorageService.getArcadeData());
 
@@ -418,38 +432,62 @@ const PopupService = {
     PopupUIService.showNumbersSkeleton();
 
     try {
-      const arcadeData = await ArcadeApiService.fetchArcadeData(
-        this.profileUrl,
-      );
+      const arcadeData =
+        await ArcadeApiService.fetchArcadeData(requestProfileUrl);
+      const isSameActiveAccount =
+        (this.currentAccount?.id ?? null) === targetAccountId &&
+        this.profileUrl === requestProfileUrl;
 
       if (arcadeData) {
-        // Save to both new and old storage systems
-        await StorageService.saveArcadeData(arcadeData);
+        const refreshedData: ArcadeData = {
+          ...arcadeData,
+          lastUpdated: new Date().toISOString(),
+        };
 
-        // Update current account if exists
-        if (this.currentAccount) {
+        if (targetAccountId) {
+          // Persist specifically to the account that initiated the fetch to prevent
+          // cross-account corruption if the user switched accounts mid-request.
           await AccountService.updateAccountArcadeData(
-            this.currentAccount.id,
-            arcadeData,
+            targetAccountId,
+            refreshedData,
           );
+          if (isSameActiveAccount) {
+            if (this.currentAccount) {
+              this.currentAccount.arcadeData = refreshedData;
+            }
+            await StorageService.refreshBadgeForActiveAccount();
+          }
+        } else {
+          await StorageService.saveArcadeData(refreshedData);
         }
 
-        PopupUIService.updateMainUI(
-          arcadeData,
-          Boolean(this.currentAccount?.facilitatorProgram),
-        );
-        BadgeService.renderBadges(arcadeData.badges || []);
-      } else {
+        if (isSameActiveAccount) {
+          const displayName = this.currentAccount
+            ? this.createAccountDisplayText(this.currentAccount)
+            : undefined;
+          await PopupUIService.updateMainUI(
+            refreshedData,
+            Boolean(this.currentAccount?.facilitatorProgram),
+            displayName,
+          );
+          BadgeService.renderBadges(refreshedData.badges || []);
+        }
+      } else if (isSameActiveAccount) {
         await this.restoreCachedDataOrShowError(cachedArcadeData);
       }
     } catch (error) {
       console.debug("Failed to refresh arcade data:", error);
-      this.restoreCachedDataOrShowError(cachedArcadeData).catch(
-        (restoreError) => {
-          console.debug("Failed to restore cached arcade data:", restoreError);
-          PopupUIService.showErrorState();
-        },
-      );
+      const isSameActiveAccount =
+        (this.currentAccount?.id ?? null) === targetAccountId &&
+        this.profileUrl === requestProfileUrl;
+      if (isSameActiveAccount) {
+        await this.restoreCachedDataOrShowError(cachedArcadeData).catch(
+          (restoreError) => {
+            console.debug("Failed to restore cached arcade data:", restoreError);
+            PopupUIService.showErrorState();
+          },
+        );
+      }
     } finally {
       // Hide loading state
       PopupUIService.toggleClass(refreshIcons, this.SPINNER_CLASS, false);
@@ -459,6 +497,11 @@ const PopupService = {
     }
   },
 
+  /**
+   * Restore cached Arcade data into the popup UI or display an error state.
+   *
+   * @param cachedArcadeData - Previously stored Arcade snapshot when available.
+   */
   async restoreCachedDataOrShowError(
     cachedArcadeData: ArcadeData | null,
   ): Promise<void> {
@@ -468,9 +511,16 @@ const PopupService = {
     }
 
     try {
+      if (!syncFacilitatorRulesFromApi(cachedArcadeData.facilitator)) {
+        resetFacilitatorRulesToFallback();
+      }
+      const displayName = this.currentAccount
+        ? this.createAccountDisplayText(this.currentAccount)
+        : undefined;
       await PopupUIService.updateMainUI(
         cachedArcadeData,
         Boolean(this.currentAccount?.facilitatorProgram),
+        displayName,
       );
       BadgeService.renderBadges(cachedArcadeData.badges || []);
     } catch {

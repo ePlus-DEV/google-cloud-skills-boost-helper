@@ -1,0 +1,203 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Account, ArcadeData } from "../../types";
+
+const mockedDeps = vi.hoisted(() => ({
+  fetchArcadeData: vi.fn(),
+  getActiveAccount: vi.fn(),
+  getAllAccounts: vi.fn(),
+  getAccountById: vi.fn(),
+  setActiveAccount: vi.fn(),
+  updateAccountArcadeData: vi.fn(),
+  extractUserDetails: vi.fn(() => null),
+  getArcadeData: vi.fn(),
+  getProfileUrl: vi.fn(),
+  saveArcadeData: vi.fn(),
+  initializeMigration: vi.fn(() => Promise.resolve()),
+  refreshBadgeForActiveAccount: vi.fn(() => Promise.resolve()),
+  updateMainUI: vi.fn(() => Promise.resolve()),
+  updateMilestoneSection: vi.fn(() => Promise.resolve()),
+  showLoadingState: vi.fn(),
+  showErrorState: vi.fn(),
+  showNumbersSkeleton: vi.fn(),
+  hideNumbersSkeleton: vi.fn(),
+  toggleClass: vi.fn(),
+  toggleButtonState: vi.fn(),
+  renderBadges: vi.fn(),
+  markdownInitialize: vi.fn(),
+  markdownLoadAndRender: vi.fn(() => Promise.resolve()),
+  sendRuntimeMessage: vi.fn(() => Promise.resolve(undefined)),
+}));
+
+vi.mock("../../services/arcadeApiService", () => ({
+  default: { fetchArcadeData: mockedDeps.fetchArcadeData },
+}));
+
+vi.mock("../../services/accountService", () => ({
+  default: {
+    getActiveAccount: mockedDeps.getActiveAccount,
+    getAllAccounts: mockedDeps.getAllAccounts,
+    getAccountById: mockedDeps.getAccountById,
+    setActiveAccount: mockedDeps.setActiveAccount,
+    updateAccountArcadeData: mockedDeps.updateAccountArcadeData,
+    extractUserDetails: mockedDeps.extractUserDetails,
+  },
+}));
+
+vi.mock("../../services/storageService", () => ({
+  default: {
+    getArcadeData: mockedDeps.getArcadeData,
+    getProfileUrl: mockedDeps.getProfileUrl,
+    saveArcadeData: mockedDeps.saveArcadeData,
+    initializeMigration: mockedDeps.initializeMigration,
+    refreshBadgeForActiveAccount: mockedDeps.refreshBadgeForActiveAccount,
+  },
+}));
+
+vi.mock("../../services/popupUIService", () => ({
+  default: {
+    updateMainUI: mockedDeps.updateMainUI,
+    updateMilestoneSection: mockedDeps.updateMilestoneSection,
+    showLoadingState: mockedDeps.showLoadingState,
+    showErrorState: mockedDeps.showErrorState,
+    showNumbersSkeleton: mockedDeps.showNumbersSkeleton,
+    hideNumbersSkeleton: mockedDeps.hideNumbersSkeleton,
+    toggleClass: mockedDeps.toggleClass,
+    toggleButtonState: mockedDeps.toggleButtonState,
+    querySelector: (selector: string) => document.querySelector(selector),
+    updateElementText: vi.fn(),
+  },
+}));
+
+vi.mock("../../services/badgeService", () => ({
+  default: { renderBadges: mockedDeps.renderBadges },
+}));
+
+vi.mock("../../services/markdownService", () => ({
+  default: {
+    initialize: mockedDeps.markdownInitialize,
+    loadAndRender: mockedDeps.markdownLoadAndRender,
+  },
+}));
+
+vi.mock("../../services/runtimeMessage", () => ({
+  default: mockedDeps.sendRuntimeMessage,
+}));
+
+import PopupService from "../../services/popupService";
+
+/**
+ * Build a minimal Account fixture for PopupService concurrency tests.
+ *
+ * @param id - Account identifier.
+ * @param points - Cached total Arcade points.
+ * @returns Account fixture object.
+ */
+function createAccountFixture(id: string, points: number): Account {
+  return {
+    id,
+    name: `User ${id}`,
+    profileUrl: `https://www.skills.google/public_profiles/${id}`,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    lastUsed: "2026-01-01T00:00:00.000Z",
+    facilitatorProgram: true,
+    arcadeData: {
+      arcadePoints: { totalPoints: points },
+      totalArcadePoints: points,
+      badges: [],
+      lastUpdated: "2026-01-01T00:00:00.000Z",
+    },
+  };
+}
+
+describe("PopupService refresh concurrency and initialization", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    document.body.innerHTML = `
+      <div id="account-list"></div>
+      <span id="account-count"></span>
+    `;
+    PopupService.profileUrl = "";
+    PopupService.currentAccount = null;
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("persists to the originating account and skips stale UI update after switching accounts mid-refresh", async () => {
+    const accountA = createAccountFixture("accA", 10);
+    const accountB = createAccountFixture("accB", 20);
+    PopupService.currentAccount = accountA;
+    PopupService.profileUrl = accountA.profileUrl;
+
+    let resolveFetch: ((value: ArcadeData) => void) | undefined;
+    mockedDeps.fetchArcadeData.mockImplementationOnce(
+      () =>
+        new Promise<ArcadeData>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+
+    const refreshPromise = PopupService.refreshData();
+
+    // User switches to Account B before Account A's fetch resolves.
+    PopupService.currentAccount = accountB;
+    PopupService.profileUrl = accountB.profileUrl;
+
+    resolveFetch?.({
+      arcadePoints: { totalPoints: 99 },
+      totalArcadePoints: 99,
+      badges: [],
+    });
+
+    await refreshPromise;
+
+    expect(mockedDeps.updateAccountArcadeData).toHaveBeenCalledWith(
+      "accA",
+      expect.objectContaining({ totalArcadePoints: 99 }),
+    );
+    expect(mockedDeps.saveArcadeData).not.toHaveBeenCalled();
+    expect(mockedDeps.updateMainUI).not.toHaveBeenCalled();
+    expect(mockedDeps.refreshBadgeForActiveAccount).not.toHaveBeenCalled();
+  });
+
+  it("updates currentAccount.arcadeData on refresh so a later failure keeps the newer snapshot", async () => {
+    const account = createAccountFixture("accA", 10);
+    PopupService.currentAccount = account;
+    PopupService.profileUrl = account.profileUrl;
+
+    mockedDeps.fetchArcadeData.mockResolvedValueOnce({
+      arcadePoints: { totalPoints: 75 },
+      totalArcadePoints: 75,
+      badges: [],
+    });
+    await PopupService.refreshData();
+
+    mockedDeps.updateMainUI.mockClear();
+    mockedDeps.fetchArcadeData.mockResolvedValueOnce(null);
+    await PopupService.refreshData();
+
+    expect(mockedDeps.updateMainUI).toHaveBeenCalledWith(
+      expect.objectContaining({ totalArcadePoints: 75 }),
+      true,
+      "User accA",
+    );
+  });
+
+  it("hydrates cached popup UI without waiting for remote markdown fetch", async () => {
+    const account = createAccountFixture("accA", 42);
+    mockedDeps.getAllAccounts.mockResolvedValueOnce([account]);
+    mockedDeps.getActiveAccount.mockResolvedValue(account);
+    mockedDeps.getProfileUrl.mockResolvedValueOnce(account.profileUrl);
+    mockedDeps.getArcadeData.mockResolvedValueOnce(account.arcadeData);
+    mockedDeps.markdownLoadAndRender.mockReturnValueOnce(new Promise(() => {}));
+
+    await PopupService.initialize();
+
+    expect(mockedDeps.updateMainUI).toHaveBeenCalledWith(
+      account.arcadeData,
+      true,
+      "User accA",
+    );
+  });
+});

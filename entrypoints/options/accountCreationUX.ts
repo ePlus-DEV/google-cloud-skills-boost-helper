@@ -170,7 +170,7 @@ function enhanceModal(): void {
     if (element) {
       stateObserver.observe(element, {
         attributes: true,
-        attributeFilter: ["class"],
+        attributeFilter: ["class", "data-error-seq"],
       });
     }
   }

@@ -36,10 +36,11 @@ class SearchService {
   // Compile regex patterns once for better performance
   private static readonly SOLUTION_PATTERN = /\s*\(Solution\)\s*$/i;
   private static readonly WEEK_PATTERN = /Week\s+(\d+)/i;
-  private static readonly MONTH_YEAR_PATTERN = /([A-Za-z]+)\s+(\d{4})/;
+  private static readonly MONTH_YEAR_PATTERN =
+    /\b(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\s+(\d{4})\b/i;
   private static readonly MONTH_YEAR_ID_PATTERN = /^[a-z]+\d{4}$/;
   private static readonly ALPHANUMERIC_PATTERN = /^[a-zA-Z0-9]+$/;
-  private static readonly COURSE_ID_PATTERN = /GSP\d+/i;
+  private static readonly COURSE_ID_PATTERN = /\bGSP\d+\b/i;
 
   // Common words to filter out (cached as Set)
   private static readonly COMMON_WORDS = new Set([
@@ -401,17 +402,21 @@ class SearchService {
   /**
    * Run Fuse.js search on the provided posts using the given options
    * and return Fuse search results for the normalized query.
-   * @param posts Array of post objects with `title` and `url` fields
-   * @param normalizedQuery Pre-normalized query string to search for
-   * @param fuseOptions Fuse.js configuration options
-   * @returns Fuse search results array
+   *
+   * @param posts - Array of post objects with `title` and `url` fields.
+   * @param normalizedQuery - Pre-normalized query string to search for.
+   * @param fuseOptions - Fuse.js configuration options.
+   * @returns Fuse search results array.
    */
   private static getFuseResults(
     posts: Array<{ title: string; url: string }>,
     normalizedQuery: string,
     fuseOptions: FuseOptions,
   ) {
-    const fuse = new Fuse(posts, fuseOptions);
+    const fuse =
+      fuseOptions === this.DEFAULT_FUSE_OPTIONS
+        ? this.getFuseInstance(posts, posts, fuseOptions)
+        : new Fuse(posts, fuseOptions);
     const results = fuse.search(normalizedQuery);
     if (import.meta.env.DEV) {
       console.info(
@@ -451,7 +456,8 @@ class SearchService {
     if (!url) return null;
 
     try {
-      const parsed = new URL(url);
+      const defaultBaseUrl = "https://eplus.dev";
+      const parsed = new URL(url, defaultBaseUrl);
       // remove timestamp param for matching against original post URLs
       const searchParams = parsed.searchParams;
       searchParams.delete("t");
@@ -462,7 +468,7 @@ class SearchService {
       const match = (posts || []).find((p) => {
         if (!p.url) return false;
         try {
-          const pUrl = new URL(p.url);
+          const pUrl = new URL(p.url, defaultBaseUrl);
           const pStripped = `${pUrl.origin}${pUrl.pathname}${
             pUrl.search ? pUrl.search : ""
           }`;
@@ -577,11 +583,11 @@ class SearchService {
   }
 
   /**
-   * Attempt fallback strategies when no valid Fuse results are found.
-   * Tries direct course ID match first, then returns the first post if it contains a course ID.
-   * @param posts Original posts array
-   * @param queryCourseId Optional course ID extracted from the query
-   * @returns A URL string with timestamp or null if none found
+   * Attempt exact course ID fallback only when no valid Fuse results meet filtering criteria.
+   *
+   * @param posts - Candidate posts array.
+   * @param queryCourseId - Normalized course ID extracted from the query, or null.
+   * @returns A URL string with timestamp or null when no exact course ID match exists.
    */
   private static getFallbackUrl(
     posts: Array<{ title: string; url: string }>,
@@ -599,8 +605,10 @@ class SearchService {
           "[SearchService] Attempting fallback: direct course ID match",
         );
       }
-      const courseIdMatch = posts.find((p) =>
-        p.title.toUpperCase().includes(queryCourseId),
+      const courseIdMatch = posts.find(
+        (post) =>
+          typeof post.title === "string" &&
+          this.extractCourseId(post.title) === queryCourseId,
       );
       if (courseIdMatch?.url) {
         if (import.meta.env.DEV) {
@@ -612,17 +620,6 @@ class SearchService {
         const separator = courseIdMatch.url.includes("?") ? "&" : "?";
         return `${courseIdMatch.url}${separator}t=${Date.now()}`;
       }
-    }
-
-    if (posts.length > 0 && this.extractCourseId(posts[0].title)) {
-      if (import.meta.env.DEV) {
-        console.info(
-          "[SearchService] ✓ Final fallback: returning first post:",
-          posts[0].title,
-        );
-      }
-      const separator = posts[0].url.includes("?") ? "&" : "?";
-      return `${posts[0].url}${separator}t=${Date.now()}`;
     }
 
     return null;

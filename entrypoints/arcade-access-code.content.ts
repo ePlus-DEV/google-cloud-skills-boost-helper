@@ -32,14 +32,12 @@ export default defineContentScript({
   cssInjectionMode: "ui",
 
   /**
-   * Install the Arcade code helper on a supported Google Skills game page.
+   * Install the Arcade code helper on supported Google Skills game routes and track SPA navigation.
    *
    * @param ctx - WXT lifecycle context used to mount and clean up the UI.
    */
   async main(ctx) {
-    const gameId = arcadeGameIdFromUrl(window.location.href);
-    if (!gameId) return; // Never run on lab pages or non-game routes.
-
+    let currentGameId = arcadeGameIdFromUrl(window.location.href);
     let crawler: ArcadeCodeSuggestion | null = null;
     let urlCode = codeFromUrlFragment(window.location.hash);
     let card: HTMLElement | null = null;
@@ -49,6 +47,7 @@ export default defineContentScript({
     let statusLabel: HTMLElement | null = null;
     let fillButton: HTMLButtonElement | null = null;
     let scanTimeout: number | undefined;
+    let lookupSequence = 0;
     const retryTimers = new Set<number>();
     const attempted = new WeakSet<HTMLInputElement>();
 
@@ -63,11 +62,12 @@ export default defineContentScript({
       fromLink: boolean;
       cached: boolean;
     } | null {
+      if (!currentGameId) return null;
       if (urlCode)
         return { code: urlCode, title: "", fromLink: true, cached: false };
       if (
         !crawler ||
-        crawler.gameId !== gameId ||
+        crawler.gameId !== currentGameId ||
         !validArcadeAccessCode(crawler.code)
       )
         return null;
@@ -86,7 +86,9 @@ export default defineContentScript({
      * @returns The eligible field or null when the dialog is not available.
      */
     function codeField(): HTMLInputElement | null {
-      if (arcadeGameIdFromUrl(location.href) !== gameId) return null;
+      if (!currentGameId || arcadeGameIdFromUrl(location.href) !== currentGameId) {
+        return null;
+      }
       return findAccessCodeInput(
         document,
         (field) =>
@@ -98,7 +100,8 @@ export default defineContentScript({
     }
 
     /**
-     * Insert a code and consume a matching URL fragment after successful fill.
+     * Insert a code and scrub any matching URL fragment from the address bar
+     * while preserving the in-memory link code for modal re-renders on this game.
      *
      * @param input - Target field that Google will validate on manual Join.
      * @param code - Suggested code to apply.
@@ -106,17 +109,64 @@ export default defineContentScript({
     function applyCode(input: HTMLInputElement, code: string) {
       if (!fillAccessCodeInput(input, code)) return;
       attempted.add(input);
-      if (urlCode === code) {
+      if (
+        urlCode === code &&
+        codeFromUrlFragment(window.location.hash) === code
+      ) {
         // Do not leave a shared access code visible in the address bar.
         window.history.replaceState(
           history.state,
           "",
           location.pathname + location.search,
         );
-        urlCode = null;
       }
       if (statusLabel)
         statusLabel.textContent = translateArcadeMessage("arcadeCodeFilled");
+    }
+
+    /**
+     * Request an exact crawler suggestion for the specified game ID.
+     *
+     * @param targetGameId - Numeric Google Skills game identifier.
+     */
+    async function lookupSuggestionForGame(targetGameId: string): Promise<void> {
+      const sequence = ++lookupSequence;
+      try {
+        const reply: unknown = await browser.runtime.sendMessage({
+          type: "arcadeAccessCodeLookup",
+          gameId: targetGameId,
+        });
+        if (sequence !== lookupSequence || currentGameId !== targetGameId) {
+          return;
+        }
+        if (reply && typeof reply === "object") {
+          const candidate = reply as Partial<ArcadeCodeSuggestion>;
+          if (
+            candidate.gameId === targetGameId &&
+            validArcadeAccessCode(candidate.code) &&
+            typeof candidate.deadline === "string" &&
+            Number.isFinite(Date.parse(candidate.deadline)) &&
+            Date.parse(candidate.deadline) > Date.now()
+          ) {
+            crawler = {
+              gameId: targetGameId,
+              code: candidate.code,
+              title:
+                typeof candidate.title === "string"
+                  ? candidate.title.slice(0, 160)
+                  : "",
+              deadline: candidate.deadline,
+              cached: candidate.cached === true,
+              sourceUrl:
+                candidate.sourceUrl ||
+                "https://github.com/hoangsvit/arcade-crawler/blob/main/data/arcade_monthly_games.json",
+            };
+          }
+        }
+        scheduleScan(0);
+      } catch {
+        // Do not interfere with the official page when the crawler is unavailable.
+      }
     }
 
     /**
@@ -198,7 +248,30 @@ export default defineContentScript({
     };
     /** Refresh an explicit code supplied via navigation or hash updates. */
     const onHashChange = () => {
-      urlCode = codeFromUrlFragment(window.location.hash);
+      const nextCode = codeFromUrlFragment(window.location.hash);
+      if (nextCode) {
+        urlCode = nextCode;
+      }
+      scheduleScan(150);
+    };
+
+    /** Sync game ID, crawler suggestion, and card visibility across SPA route transitions. */
+    const handleRouteNavigation = () => {
+      const nextGameId = arcadeGameIdFromUrl(window.location.href);
+      const fragmentCode = codeFromUrlFragment(window.location.hash);
+
+      if (nextGameId !== currentGameId) {
+        currentGameId = nextGameId;
+        crawler = null;
+        urlCode = fragmentCode;
+        lookupSequence++;
+        if (currentGameId) {
+          lookupSuggestionForGame(currentGameId).catch(() => undefined);
+        }
+      } else if (fragmentCode) {
+        urlCode = fragmentCode;
+      }
+
       scheduleScan(150);
     };
 
@@ -275,49 +348,22 @@ export default defineContentScript({
     document.addEventListener("click", onClick, true);
     document.addEventListener("keyup", onKeyup, true);
     window.addEventListener("hashchange", onHashChange);
-    window.addEventListener("pageshow", onHashChange);
+    window.addEventListener("pageshow", handleRouteNavigation);
+    window.addEventListener("popstate", handleRouteNavigation);
+    ctx.addEventListener(window, "wxt:locationchange", handleRouteNavigation);
     ctx.onInvalidated(() => {
       document.removeEventListener("click", onClick, true);
       document.removeEventListener("keyup", onKeyup, true);
       window.removeEventListener("hashchange", onHashChange);
-      window.removeEventListener("pageshow", onHashChange);
+      window.removeEventListener("pageshow", handleRouteNavigation);
+      window.removeEventListener("popstate", handleRouteNavigation);
       if (scanTimeout !== undefined) window.clearTimeout(scanTimeout);
       for (const timer of retryTimers) window.clearTimeout(timer);
       retryTimers.clear();
     });
 
-    try {
-      const reply: unknown = await browser.runtime.sendMessage({
-        type: "arcadeAccessCodeLookup",
-        gameId,
-      });
-      if (reply && typeof reply === "object") {
-        const candidate = reply as Partial<ArcadeCodeSuggestion>;
-        if (
-          candidate.gameId === gameId &&
-          validArcadeAccessCode(candidate.code) &&
-          typeof candidate.deadline === "string" &&
-          Number.isFinite(Date.parse(candidate.deadline)) &&
-          Date.parse(candidate.deadline) > Date.now()
-        ) {
-          crawler = {
-            gameId,
-            code: candidate.code,
-            title:
-              typeof candidate.title === "string"
-                ? candidate.title.slice(0, 160)
-                : "",
-            deadline: candidate.deadline,
-            cached: candidate.cached === true,
-            sourceUrl:
-              candidate.sourceUrl ||
-              "https://github.com/hoangsvit/arcade-crawler/blob/main/data/arcade_monthly_games.json",
-          };
-        }
-      }
-      scheduleScan(0);
-    } catch {
-      // Do not interfere with the official page when the crawler is unavailable.
+    if (currentGameId) {
+      await lookupSuggestionForGame(currentGameId);
     }
   },
 });

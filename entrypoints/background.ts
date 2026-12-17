@@ -150,10 +150,7 @@ export default defineBackground(() => {
           const action = getAction();
           if (!action) return;
           await action.setBadgeText({
-            text:
-              typeof request.text === "string" && request.text
-                ? request.text
-                : "0",
+            text: typeof request.text === "string" ? request.text : "0",
           });
           await action.setBadgeBackgroundColor?.({
             color:
@@ -222,10 +219,10 @@ export default defineBackground(() => {
 
   /**
    * Route runtime messages while keeping request/reply and notification
-   * return contracts separate; unknown messages are not claimed.
+   * return contracts separate; side-effect notifications never return a reply.
    *
    * @param message - Untrusted runtime message from another extension context.
-   * @returns The reply Promise for supported commands, otherwise undefined.
+   * @returns The reply Promise for request/reply commands, otherwise undefined.
    */
   function handleExtensionRuntimeMessage(
     message: unknown,
@@ -236,7 +233,10 @@ export default defineBackground(() => {
 
     const request = message as Record<string, unknown>;
     if (request._openChangelogTest === true) {
-      return openChangelogTestPage(request);
+      openChangelogTestPage(request).catch((error) => {
+        console.debug("Failed to open changelog test tab:", error);
+      });
+      return undefined;
     }
 
     if (request.type === "arcadeAccessCodeLookup") {
@@ -251,7 +251,10 @@ export default defineBackground(() => {
     }
 
     if (typeof request.type === "string") {
-      return handleBackgroundNotification(request);
+      handleBackgroundNotification(request).catch((error) => {
+        console.debug("Error handling runtime notification:", error);
+      });
+      return undefined;
     }
     return undefined;
   }
