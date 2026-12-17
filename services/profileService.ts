@@ -5,7 +5,7 @@ import UIComponents from "../components/uiComponents";
  */
 class ProfileService {
   /**
-   * Handle public profile checkbox and setup
+   * Enable the public profile checkbox, notify form listeners, and show guidance once.
    */
   static setupPublicProfile(): void {
     const publicProfileChecked = document.querySelector<HTMLInputElement>(
@@ -14,31 +14,42 @@ class ProfileService {
 
     if (publicProfileChecked && !publicProfileChecked.checked) {
       publicProfileChecked.checked = true;
+      publicProfileChecked.dispatchEvent(new Event("input", { bubbles: true }));
+      publicProfileChecked.dispatchEvent(
+        new Event("change", { bubbles: true }),
+      );
 
       const formElement = document.querySelector(".simple_form.edit_user");
-      if (formElement) {
-        formElement.insertAdjacentHTML(
-          "afterend",
-          `<ql-warningbox> ${browser.i18n.getMessage(
-            "notePleaseSetUpTheSettings",
-          )} </ql-warningbox>`,
-        );
+      if (
+        formElement &&
+        !document.querySelector("ql-warningbox[data-eplus-profile-warning]")
+      ) {
+        const warningBox = document.createElement("ql-warningbox");
+        warningBox.setAttribute("data-eplus-profile-warning", "true");
+        warningBox.textContent = ` ${browser.i18n.getMessage(
+          "notePleaseSetUpTheSettings",
+        )} `;
+        formElement.insertAdjacentElement("afterend", warningBox);
       }
     }
   }
 
   /**
-   * Add copy button to public profile link
+   * Add a single copy button to the public profile link section.
    */
   static setupPublicProfileCopyButton(): void {
     const publicProfileElement = document.querySelector(
       ".ql-body-medium.public-profile.public",
     );
 
-    if (publicProfileElement) {
+    if (
+      publicProfileElement &&
+      !publicProfileElement.querySelector(".eplus-profile-copy-btn")
+    ) {
       const linkElement = publicProfileElement.querySelector("a");
       if (linkElement) {
         const copyButton = UIComponents.createCopyButton(linkElement);
+        copyButton.classList.add("eplus-profile-copy-btn");
         publicProfileElement.appendChild(copyButton);
       }
     }

@@ -5,8 +5,95 @@
 import StorageService from "../services/storageService";
 import SearchService from "../services/searchService";
 import { addSolutionUtmParams } from "../utils/trackingUrl";
+import { escapeHtmlContent } from "../utils/domUtils";
 
 const TELEGRAM_SUPPORT_URL = "https://t.me/eplus_google";
+
+let latestSearchEnabled = true;
+let latestEplusEnabled = true;
+let latestPreferredEngine = "google";
+let activeClipboardTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Apply consistent rounded pill flex styling to injected `ql-button` controls.
+ *
+ * @param buttonElement - Target button element or null when absent.
+ */
+function applyButtonPillStyle(buttonElement: Element | null): void {
+  if (!(buttonElement instanceof HTMLElement)) return;
+  buttonElement.style.cssText +=
+    ";display:inline-flex;align-items:center;gap:6px;padding:3px 3px;border-radius:999px;box-sizing:border-box";
+}
+
+/**
+ * Update visibility of fallback search buttons inside a root container based on
+ * the current main search and ePlus search preferences.
+ *
+ * @param root - Document, ShadowRoot, or element containing search controls.
+ * @param searchEnabled - Whether general fallback search controls are enabled.
+ * @param eplusEnabled - Whether the ePlus search button is enabled.
+ */
+function applySearchControlsVisibility(
+  root: ParentNode,
+  searchEnabled: boolean,
+  eplusEnabled: boolean,
+): void {
+  root
+    .querySelectorAll<HTMLElement>(
+      "#configured-search-btn, #youtube-search-btn",
+    )
+    .forEach((button) => {
+      button.removeAttribute("disabled");
+      button.style.opacity = "";
+      button.style.pointerEvents = searchEnabled ? "auto" : "none";
+      button.style.cursor = searchEnabled ? "pointer" : "default";
+      button.style.filter = "";
+      button.style.display = searchEnabled ? "inline-flex" : "none";
+    });
+
+  root.querySelectorAll<HTMLElement>("#eplus-search-btn").forEach((button) => {
+    const showEplusButton = searchEnabled && eplusEnabled;
+    button.removeAttribute("disabled");
+    button.style.opacity = "";
+    button.style.pointerEvents = showEplusButton ? "auto" : "none";
+    button.style.cursor = showEplusButton ? "pointer" : "default";
+    button.style.filter = "";
+    button.style.display = showEplusButton ? "inline-flex" : "none";
+  });
+}
+
+/**
+ * Collect the light document and all accessible open Shadow Roots so runtime
+ * setting updates reach controls mounted inside nested drawers as well.
+ *
+ * @returns Array containing `document` and discovered open Shadow Roots.
+ */
+function collectOpenSearchRoots(): ParentNode[] {
+  const roots: ParentNode[] = [document];
+  const visited = new Set<ShadowRoot>();
+
+  /**
+   * Traverse elements under a root to locate nested open Shadow Roots.
+   *
+   * @param currentRoot - Document or ShadowRoot to scan.
+   */
+  const collectNestedRoots = (currentRoot: ParentNode): void => {
+    currentRoot.querySelectorAll("*").forEach((element) => {
+      try {
+        const shadowRoot = element.shadowRoot;
+        if (!shadowRoot || visited.has(shadowRoot)) return;
+        visited.add(shadowRoot);
+        roots.push(shadowRoot);
+        collectNestedRoots(shadowRoot);
+      } catch {
+        // Ignore inaccessible shadow roots.
+      }
+    });
+  };
+
+  collectNestedRoots(document);
+  return roots;
+}
 
 /**
  * Return a localized label for a search engine, falling back to '<Engine> Search'.
@@ -37,7 +124,9 @@ function getEngineLabel(engine: string): string {
 
 const UIComponents = {
   /**
-   * Create a loading button element shown while searching
+   * Create a loading button element shown while searching.
+   *
+   * @returns Constructed loading infobox container.
    */
   createLoadingElement(): HTMLDivElement {
     const el = document.createElement("div");
@@ -48,7 +137,7 @@ const UIComponents = {
     el.innerHTML = `
       <ql-infobox>
         <ql-button icon="psychology" disabled>
-          ${browser.i18n.getMessage("labThinking")}
+          ${escapeHtmlContent(browser.i18n.getMessage("labThinking"))}
         </ql-button>
       </ql-infobox>
     `;
@@ -56,7 +145,10 @@ const UIComponents = {
   },
 
   /**
-   * Create a solution button element
+   * Create a solution or fallback search toolbar element with immediate listeners.
+   *
+   * @param url - Matched solution URL, or null when falling back to search actions.
+   * @returns Constructed DOM container ready for insertion into light or shadow DOM.
    */
   async createSolutionElement(url: string | null): Promise<HTMLDivElement> {
     const solutionElement = document.createElement("div");
@@ -68,223 +160,181 @@ const UIComponents = {
       const safeUrl = addSolutionUtmParams(url);
 
       if (safeUrl) {
-        // Use the same innerHTML-based insertion as the "No solution" branch
+        const safeSolutionTitle = escapeHtmlContent(
+          browser.i18n.getMessage("labSolutionTitle"),
+        );
+        const safeSolutionLabel = escapeHtmlContent(
+          browser.i18n.getMessage("labSolutionButton"),
+        );
+        const safeSupportTitle = escapeHtmlContent(
+          browser.i18n.getMessage("labSupportTitle"),
+        );
+        const safeSupportLabel = escapeHtmlContent(
+          browser.i18n.getMessage("labSupportButton"),
+        );
+
         solutionElement.innerHTML = `
           <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap; row-gap:6px;">
             <ql-infobox style="display:flex; gap:6px; flex-wrap:wrap; row-gap:6px;">
-              <ql-button id="lab-solution-btn" icon="check" type="button" title="${browser.i18n.getMessage(
-                "labSolutionTitle",
-              )}" data-aria-label="${browser.i18n.getMessage("labSolutionTitle")}">
-                ${browser.i18n.getMessage("labSolutionButton")}
+              <ql-button id="lab-solution-btn" icon="check" type="button" title="${safeSolutionTitle}" data-aria-label="${safeSolutionTitle}">
+                ${safeSolutionLabel}
               </ql-button>
-              <ql-button id="telegram-support-btn" icon="help" type="button" outlined href="${TELEGRAM_SUPPORT_URL}" title="${browser.i18n.getMessage(
-                "labSupportTitle",
-              )}" data-aria-label="${browser.i18n.getMessage("labSupportTitle")}">
-                ${browser.i18n.getMessage("labSupportButton")}
+              <ql-button id="telegram-support-btn" icon="help" type="button" outlined target="_blank" rel="noopener noreferrer" href="${TELEGRAM_SUPPORT_URL}" title="${safeSupportTitle}" data-aria-label="${safeSupportTitle}">
+                ${safeSupportLabel}
               </ql-button>
             </ql-infobox>
           </div>
         `;
 
-        // Attach listeners and normalize styles similar to the No-solution branch
-        setTimeout(() => {
-          const solBtn = solutionElement.querySelector("#lab-solution-btn");
-          const telegramBtn = solutionElement.querySelector(
-            "#telegram-support-btn",
-          );
+        const solBtn = solutionElement.querySelector("#lab-solution-btn");
+        const telegramBtn = solutionElement.querySelector(
+          "#telegram-support-btn",
+        );
 
-          [solBtn, telegramBtn].forEach((el) => {
-            if ((el as HTMLElement)?.style) {
-              (el as HTMLElement).style.cssText +=
-                ";display:inline-flex;align-items:center;gap:6px;padding:3px 3px;border-radius:999px;box-sizing:border-box";
-            }
-          });
+        applyButtonPillStyle(solBtn);
+        applyButtonPillStyle(telegramBtn);
 
-          if (solBtn) {
-            solBtn.addEventListener("click", (e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              window.open(safeUrl as string, "_blank");
-            });
-          }
+        solBtn?.addEventListener("click", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          window.open(safeUrl, "_blank", "noopener,noreferrer");
+        });
 
-          if (telegramBtn) {
-            telegramBtn.addEventListener("click", (e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              window.open(TELEGRAM_SUPPORT_URL, "_blank");
-            });
-          }
-        }, 50);
+        telegramBtn?.addEventListener("click", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          window.open(TELEGRAM_SUPPORT_URL, "_blank", "noopener,noreferrer");
+        });
       } else {
-        // If URL is invalid, show nothing or fallback UI
+        // If URL is invalid, show fallback label safely
         solutionElement.textContent = browser.i18n.getMessage("labNoSolution");
       }
     } else {
-      // Check if search feature is enabled
-      const isSearchEnabled = await StorageService.isSearchFeatureEnabled();
+      const [isSearchEnabled, showEplus, preferredEngine] = await Promise.all([
+        StorageService.isSearchFeatureEnabled(),
+        StorageService.isEplusSearchEnabled(),
+        StorageService.getPreferredSearchEngine(),
+      ]);
 
-      if (isSearchEnabled) {
-        // No solution found - show "No solution" and search options
-        const showEplus = await StorageService.isEplusSearchEnabled();
+      latestSearchEnabled = isSearchEnabled;
+      latestEplusEnabled = showEplus;
+      latestPreferredEngine = preferredEngine || "google";
 
-        solutionElement.innerHTML = `
-          <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap; row-gap:6px;">
-            <ql-infobox style="display:flex; gap:6px; flex-wrap:wrap; row-gap:6px;">
-              <ql-button icon="close" disabled>
-                ${browser.i18n.getMessage("labNoSolution")}
-              </ql-button>
-              <ql-button
-                icon="search"
-                type="button"
-                id="configured-search-btn"
-              >
-                ${browser.i18n.getMessage("labGoogleSearch")}
-              </ql-button>
-              ${
-                showEplus
-                  ? `
-              <ql-button
-                icon="search"
-                type="button"
-                title="${browser.i18n.getMessage("labEplusSearch")}" 
-                data-aria-label="${browser.i18n.getMessage("labEplusSearch")}" 
-                id="eplus-search-btn"
-              >
-                ${browser.i18n.getMessage("labEplusSearch")}
-              </ql-button>
-              `
-                  : ""
-              }
-              <ql-button
-                icon="video_library"
-                type="button"
-                title="${browser.i18n.getMessage("labYouTube")}"
-                data-aria-label="${browser.i18n.getMessage("labYouTube")}"
-                id="youtube-search-btn"
-              >
-                ${browser.i18n.getMessage("labYouTube")}
-              </ql-button>
-              <ql-button
-                icon="help"
-                type="button"
-                outlined=""
-                href="${TELEGRAM_SUPPORT_URL}"
-                title="${browser.i18n.getMessage("labSupportTitle")}"
-                data-aria-label="${browser.i18n.getMessage("labSupportTitle")}"
-                id="telegram-support-btn"
-              >
-                ${browser.i18n.getMessage("labSupportButton")}
-              </ql-button>
-          </ql-infobox>
-        </div>
-        `;
+      const safeNoSolutionLabel = escapeHtmlContent(
+        browser.i18n.getMessage("labNoSolution"),
+      );
+      const safeEngineLabel = escapeHtmlContent(
+        getEngineLabel(latestPreferredEngine),
+      );
+      const safeEplusLabel = escapeHtmlContent(
+        browser.i18n.getMessage("labEplusSearch"),
+      );
+      const safeYoutubeLabel = escapeHtmlContent(
+        browser.i18n.getMessage("labYouTube"),
+      );
+      const safeSupportTitle = escapeHtmlContent(
+        browser.i18n.getMessage("labSupportTitle"),
+      );
+      const safeSupportLabel = escapeHtmlContent(
+        browser.i18n.getMessage("labSupportButton"),
+      );
 
-        // Add event listeners after creating the HTML
-        setTimeout(() => {
-          const eplusBtn = solutionElement.querySelector("#eplus-search-btn");
-          const configuredBtn = solutionElement.querySelector(
-            "#configured-search-btn",
-          );
-          const youtubeBtn = solutionElement.querySelector(
-            "#youtube-search-btn",
-          );
-          const telegramBtn = solutionElement.querySelector(
-            "#telegram-support-btn",
-          );
-
-          // Normalize ql-button visuals created via innerHTML
-          [eplusBtn, configuredBtn, youtubeBtn, telegramBtn].forEach((el) => {
-            if ((el as HTMLElement)?.style) {
-              (el as HTMLElement).style.cssText +=
-                ";display:inline-flex;align-items:center;gap:6px;padding:3px 3px;border-radius:999px;box-sizing:border-box";
-            }
-          });
-
-          if (eplusBtn) {
-            eplusBtn.addEventListener("click", (e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              UIComponents.searchOnEplus();
-            });
-          }
-
-          // configurable search engine (button only; preference stored in options)
-
-          (async () => {
-            try {
-              const preferred = await StorageService.getPreferredSearchEngine();
-              if (configuredBtn) {
-                configuredBtn.textContent = getEngineLabel(preferred);
-              }
-            } catch (err) {
-              // ignore
-            }
-
-            if (configuredBtn) {
-              configuredBtn.addEventListener("click", async (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                const engine =
-                  (await StorageService.getPreferredSearchEngine()) || "google";
-                UIComponents.searchOnEngine(engine);
-              });
-            }
-          })();
-
-          if (youtubeBtn) {
-            youtubeBtn.addEventListener("click", (e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              UIComponents.searchOnYouTube();
-            });
-          }
-
-          if (telegramBtn) {
-            telegramBtn.addEventListener("click", (e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              window.open(TELEGRAM_SUPPORT_URL, "_blank");
-            });
-          }
-
-          // no inline back-to-top in this branch; floating button used instead
-        }, 100);
-      } else {
-        // Search feature disabled - show only "No solution"
-        solutionElement.innerHTML = `
+      // Always render all search buttons so live option toggles can reveal or hide
+      // them without requiring a page reload.
+      solutionElement.innerHTML = `
+        <div class="eplus-no-solution-box" style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap; row-gap:6px;">
           <ql-infobox style="display:flex; gap:6px; flex-wrap:wrap; row-gap:6px;">
             <ql-button icon="close" disabled>
-              ${browser.i18n.getMessage("labNoSolution")}
+              ${safeNoSolutionLabel}
+            </ql-button>
+            <ql-button
+              icon="search"
+              type="button"
+              id="configured-search-btn"
+            >
+              ${safeEngineLabel}
+            </ql-button>
+            <ql-button
+              icon="search"
+              type="button"
+              title="${safeEplusLabel}"
+              data-aria-label="${safeEplusLabel}"
+              id="eplus-search-btn"
+            >
+              ${safeEplusLabel}
+            </ql-button>
+            <ql-button
+              icon="video_library"
+              type="button"
+              title="${safeYoutubeLabel}"
+              data-aria-label="${safeYoutubeLabel}"
+              id="youtube-search-btn"
+            >
+              ${safeYoutubeLabel}
             </ql-button>
             <ql-button
               icon="help"
               type="button"
               outlined=""
+              target="_blank"
+              rel="noopener noreferrer"
               href="${TELEGRAM_SUPPORT_URL}"
-              title="${browser.i18n.getMessage("labSupportTitle")}"
-              data-aria-label="${browser.i18n.getMessage("labSupportTitle")}"
+              title="${safeSupportTitle}"
+              data-aria-label="${safeSupportTitle}"
               id="telegram-support-btn"
             >
-              ${browser.i18n.getMessage("labSupportButton")}
+              ${safeSupportLabel}
             </ql-button>
           </ql-infobox>
-        `;
+        </div>
+      `;
 
-        // Add event listener for telegram button in search-disabled case
-        setTimeout(() => {
-          const telegramBtn = solutionElement.querySelector(
-            "#telegram-support-btn",
-          );
-          if (telegramBtn) {
-            telegramBtn.addEventListener("click", (e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              window.open(TELEGRAM_SUPPORT_URL, "_blank");
-            });
-          }
-        }, 100);
-      }
+      const eplusBtn = solutionElement.querySelector("#eplus-search-btn");
+      const configuredBtn = solutionElement.querySelector(
+        "#configured-search-btn",
+      );
+      const youtubeBtn = solutionElement.querySelector("#youtube-search-btn");
+      const telegramBtn = solutionElement.querySelector(
+        "#telegram-support-btn",
+      );
+
+      [eplusBtn, configuredBtn, youtubeBtn, telegramBtn].forEach((button) => {
+        applyButtonPillStyle(button);
+      });
+
+      eplusBtn?.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        UIComponents.searchOnEplus();
+      });
+
+      configuredBtn?.addEventListener("click", async (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const engine =
+          (await StorageService.getPreferredSearchEngine()) ||
+          latestPreferredEngine ||
+          "google";
+        UIComponents.searchOnEngine(engine);
+      });
+
+      youtubeBtn?.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        UIComponents.searchOnYouTube();
+      });
+
+      telegramBtn?.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        window.open(TELEGRAM_SUPPORT_URL, "_blank", "noopener,noreferrer");
+      });
+
+      applySearchControlsVisibility(
+        solutionElement,
+        isSearchEnabled,
+        showEplus,
+      );
     }
 
     return solutionElement;
@@ -411,7 +461,9 @@ const UIComponents = {
   },
 
   /**
-   * Handle copy link functionality
+   * Copy the public profile URL and display a single temporary confirmation infobox.
+   *
+   * @param href - Public profile URL to copy.
    */
   async handleCopyLink(href: string): Promise<void> {
     try {
@@ -422,25 +474,89 @@ const UIComponents = {
       );
 
       if (publicProfileElement) {
-        publicProfileElement.insertAdjacentHTML(
-          "afterend",
-          `<ql-infobox id="clipboard" class="l-mtl"> ${browser.i18n.getMessage(
-            "messageLinkCopiedToClipboard",
-          )} </ql-infobox>`,
-        );
+        document.querySelectorAll("#clipboard").forEach((node) => node.remove());
+        const infobox = document.createElement("ql-infobox");
+        infobox.id = "clipboard";
+        infobox.className = "l-mtl";
+        infobox.textContent = ` ${browser.i18n.getMessage(
+          "messageLinkCopiedToClipboard",
+        )} `;
+        publicProfileElement.insertAdjacentElement("afterend", infobox);
       }
 
-      setTimeout(() => {
-        const clipboardElement = document.querySelector("#clipboard");
-        clipboardElement?.remove();
+      if (activeClipboardTimer !== null) {
+        clearTimeout(activeClipboardTimer);
+      }
+      activeClipboardTimer = setTimeout(() => {
+        document.querySelectorAll("#clipboard").forEach((node) => node.remove());
+        activeClipboardTimer = null;
       }, 4000);
     } catch (err) {
       // Failed to copy link - silently continue
+      console.debug("Failed to copy profile link:", err);
     }
   },
 };
 
 export default UIComponents;
+
+/**
+ * Apply live search setting notifications from background/options to open lab controls.
+ *
+ * @param message - Runtime broadcast payload from background.
+ */
+function handleLiveSearchSettingsMessage(message: unknown): void {
+  try {
+    if (!message || typeof message !== "object") return;
+    const payload = message as Record<string, unknown>;
+    if (typeof payload.type !== "string") return;
+
+    if (payload.type === "preferredSearchEngineChanged") {
+      latestPreferredEngine = String(payload.engine || "google");
+      const engineLabel = getEngineLabel(latestPreferredEngine);
+
+      for (const root of collectOpenSearchRoots()) {
+        root
+          .querySelectorAll<HTMLSelectElement>("#search-engine-select")
+          .forEach((selectElement) => {
+            selectElement.value = latestPreferredEngine;
+          });
+
+        root
+          .querySelectorAll<HTMLElement>("#configured-search-btn")
+          .forEach((button) => {
+            button.textContent = engineLabel;
+          });
+      }
+      return;
+    }
+
+    if (payload.type === "searchFeatureChanged") {
+      latestSearchEnabled = Boolean(payload.enabled);
+      for (const root of collectOpenSearchRoots()) {
+        applySearchControlsVisibility(
+          root,
+          latestSearchEnabled,
+          latestEplusEnabled,
+        );
+      }
+      return;
+    }
+
+    if (payload.type === "enableEplusSearchChanged") {
+      latestEplusEnabled = Boolean(payload.enabled);
+      for (const root of collectOpenSearchRoots()) {
+        applySearchControlsVisibility(
+          root,
+          latestSearchEnabled,
+          latestEplusEnabled,
+        );
+      }
+    }
+  } catch (error) {
+    console.debug("Failed to apply live search setting update:", error);
+  }
+}
 
 // Listen for runtime messages to update configured search UI in-place
 try {
@@ -449,85 +565,11 @@ try {
     browser.runtime &&
     browser.runtime.onMessage
   ) {
-    browser.runtime.onMessage.addListener((msg: any) => {
-      try {
-        if (!msg || !msg.type) return;
-
-        if (msg.type === "preferredSearchEngineChanged") {
-          const engine = String(msg.engine || "google");
-
-          document
-            .querySelectorAll<HTMLSelectElement>("#search-engine-select")
-            .forEach((sel) => {
-              try {
-                sel.value = engine;
-              } catch (e) {
-                // Ignore errors if element doesn't support value property
-              }
-            });
-
-          document
-            .querySelectorAll<HTMLElement>("#configured-search-btn")
-            .forEach((btn) => {
-              try {
-                btn.textContent = getEngineLabel(engine);
-              } catch (e) {
-                // Ignore errors if element doesn't exist or update fails
-              }
-            });
-          return;
-        }
-
-        if (msg.type === "searchFeatureChanged") {
-          const enabled = Boolean(msg.enabled);
-          // Disable/enable ePlus button(s) when main search feature toggles
-          document
-            .querySelectorAll<HTMLElement>("#eplus-search-btn")
-            .forEach((btn) => {
-              try {
-                if (!enabled) {
-                  btn.setAttribute("disabled", "true");
-                  Object.assign(btn.style, {
-                    opacity: "0.6",
-                    pointerEvents: "none",
-                    cursor: "not-allowed",
-                    filter: "grayscale(40%)",
-                  });
-                } else {
-                  btn.removeAttribute("disabled");
-                  Object.assign(btn.style, {
-                    opacity: "",
-                    pointerEvents: "auto",
-                    cursor: "pointer",
-                    filter: "",
-                  });
-                }
-              } catch (e) {
-                // Ignore errors if style assignment fails
-              }
-            });
-          return;
-        }
-
-        if (msg.type === "enableEplusSearchChanged") {
-          const enabled = Boolean(msg.enabled);
-          // Show or hide ePlus button(s) based on setting
-          document
-            .querySelectorAll<HTMLElement>("#eplus-search-btn")
-            .forEach((btn) => {
-              try {
-                btn.style.display = enabled ? "inline-flex" : "none";
-              } catch (e) {
-                // Ignore errors if element doesn't exist
-              }
-            });
-          return;
-        }
-      } catch (e) {
-        // ignore
-      }
+    browser.runtime.onMessage.addListener((message: unknown) => {
+      handleLiveSearchSettingsMessage(message);
     });
   }
-} catch (e) {
-  // ignore environments without runtime
+} catch (error) {
+  // Ignore environments without extension runtime messaging
+  console.debug("Runtime messaging listener unavailable:", error);
 }

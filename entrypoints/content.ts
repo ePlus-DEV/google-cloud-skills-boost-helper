@@ -1,41 +1,44 @@
 import LabService from "../services/labService";
 import ProfileService from "../services/profileService";
-import UIComponents from "../components/uiComponents";
 import BackToTopService from "../services/backToTopService";
 // Import styles for content script so wxt emits content-scripts/content.css
 import "../assets/tailwind.css";
 
-// Extend Window interface for custom properties
-declare global {
-  interface Window {
-    UIComponentsSearchGoogle: () => void;
-    UIComponentsSearchYouTube: () => void;
-  }
+/**
+ * Determine whether the current pathname represents the user's Skills Boost profile page.
+ *
+ * @param pathname - URL pathname to test.
+ * @returns True for `/my_account/profile` and subpaths/trailing slashes.
+ */
+function isProfileRoutePath(pathname: string): boolean {
+  return (
+    pathname === "/my_account/profile" ||
+    pathname.startsWith("/my_account/profile/")
+  );
 }
-
-// Expose UIComponents search functions globally for onclick handlers
-window.UIComponentsSearchGoogle = () => UIComponents.searchOnGoogle();
-window.UIComponentsSearchYouTube = () => UIComponents.searchOnYouTube();
 
 export default defineContentScript({
   matches: [
     "https://www.skills.google/games/*/labs/*",
+    "https://skills.google/games/*/labs/*",
     "https://www.skills.google/course_templates/*/labs/*",
+    "https://skills.google/course_templates/*/labs/*",
     "https://www.skills.google/focuses/*",
+    "https://skills.google/focuses/*",
     "https://www.skills.google/my_account/profile*",
+    "https://skills.google/my_account/profile*",
     "https://www.skills.google/paths/*/course_templates/*/labs/*",
+    "https://skills.google/paths/*/course_templates/*/labs/*",
   ],
   cssInjectionMode: "ui",
 
+  /**
+   * Initialize Skills Boost lab, profile, and scroll helpers and tear them down on invalidation.
+   *
+   * @param ctx - WXT content-script lifecycle context.
+   */
   async main(ctx) {
-    const { pathname } = window.location;
-
-    BackToTopService.initialize();
-
-    // Handle lab pages
-    if (LabService.isLabPage()) {
-      await LabService.processLabPage();
-    }
+    BackToTopService.initialize(ctx);
 
     const ui = await createShadowRootUi(ctx, {
       name: "tailwind-extension",
@@ -43,23 +46,39 @@ export default defineContentScript({
       anchor: "body",
       onMount() {
         document.querySelector(".js-lab-leaderboard")?.remove();
-        // Button check scores element
-        // const gamesLabsElement = document.querySelector(".games-labs");
-
-        // const totalScoreElement = document.querySelector(
-        //   "#main-wrapper > div.lab-assessment__tab.js-open-lab-assessment-panel",
-        // );
-        // if (totalScoreElement) {
-        //   // logic xóa style display none của totalScoreElement
-        //   totalScoreElement.style.display = "block";
-        // }
-
-        // Handle profile page functionality
-        if (pathname === "/my_account/profile") {
+        if (isProfileRoutePath(window.location.pathname)) {
           ProfileService.initialize();
         }
       },
     });
     ui.mount();
+
+    /**
+     * Evaluate current route helpers after initial load or SPA navigation.
+     */
+    const handleContentRouteUpdate = (): void => {
+      document.querySelector(".js-lab-leaderboard")?.remove();
+      if (isProfileRoutePath(window.location.pathname)) {
+        ProfileService.initialize();
+      }
+      if (LabService.isLabPage()) {
+        LabService.processLabPage().catch((error) => {
+          if (import.meta.env.DEV) {
+            console.warn("[content] Failed to process lab page:", error);
+          }
+        });
+      } else {
+        LabService.cleanupActiveResources();
+      }
+    };
+
+    handleContentRouteUpdate();
+
+    window.addEventListener("popstate", handleContentRouteUpdate);
+    ctx.addEventListener(window, "wxt:locationchange", handleContentRouteUpdate);
+    ctx.onInvalidated(() => {
+      window.removeEventListener("popstate", handleContentRouteUpdate);
+      LabService.cleanupActiveResources();
+    });
   },
 });
