@@ -2,6 +2,11 @@ import { storage } from "wxt/utils/storage";
 import type { Account, AccountsData, ArcadeData } from "../types";
 import { canonicalizeProfileUrl, extractProfileId } from "../utils/profileUrl";
 import AccountService from "./accountService";
+import {
+  buildBonusMilestoneRequestContext,
+  getFacilitatorPeriod,
+  type BonusMilestoneRequestContext,
+} from "../utils/arcadeSeason";
 
 // V2 deliberately does not reuse the earlier profile-only key. Confirmation is
 // scoped to one profile + Facilitator window so a future period starts clean.
@@ -34,12 +39,17 @@ function sameProfile(left: string, right: string): boolean {
   );
 }
 
-/** Build the identity of the current Facilitator period from API dates. */
+/**
+ * Build the identity of the current Facilitator period from API dates.
+ * Retain 2026's legacy storage keys while scoping new seasons explicitly.
+ * @param arcadeData - Saved API response.
+ * @returns Stable period identity or null when dates are unavailable.
+ */
 function periodIdentity(arcadeData?: ArcadeData | null): string | null {
-  const startsAt = String(arcadeData?.facilitator?.startsAt || "").trim();
-  const endsAt = String(arcadeData?.facilitator?.endsAt || "").trim();
-  if (!startsAt || !endsAt) return null;
-  return `${startsAt}::${endsAt}`;
+  const period = getFacilitatorPeriod(arcadeData);
+  if (!period) return null;
+  const seasonId = arcadeData?.season?.id;
+  return seasonId && seasonId !== "2026" ? `${seasonId}::${period}` : period;
 }
 
 /** Build an isolated storage key for one profile in one Facilitator period. */
@@ -144,6 +154,27 @@ export async function isBonusMilestoneCompleted(
   return (
     stored ?? account.arcadeData.facilitator?.bonusMilestoneCompleted === true
   );
+}
+
+/**
+ * Resolve a claim and its scope from the same saved account snapshot.
+ * A refresh in a new season cannot accidentally inherit the old boolean.
+ * @param profileUrl - Profile used for the outgoing signed score request.
+ * @param requestedSeason - Optional explicitly selected scoring season.
+ * @returns Self-report flag plus its season and Facilitator period when confirmed.
+ */
+export async function getBonusMilestoneRequestContext(
+  profileUrl: string,
+  requestedSeason?: string,
+): Promise<BonusMilestoneRequestContext> {
+  const account = await findAccount(profileUrl);
+  const arcadeData = account?.arcadeData;
+  if (!arcadeData || !account?.facilitatorProgram || !hasAvailableBonusMilestone(arcadeData)) {
+    return { bonusMilestoneCompleted: false };
+  }
+  const stored = await readScopedCompletion(profileUrl, arcadeData);
+  const completed = stored ?? arcadeData.facilitator?.bonusMilestoneCompleted === true;
+  return buildBonusMilestoneRequestContext(arcadeData, completed, requestedSeason);
 }
 
 /** Persist a profile's manual Bonus Milestone confirmation for its current period. */

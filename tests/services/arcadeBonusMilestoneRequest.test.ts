@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const bonusMocks = vi.hoisted(() => ({
-  isBonusMilestoneCompleted: vi.fn(),
+  getBonusMilestoneRequestContext: vi.fn(),
 }));
 
 vi.mock("../../services/bonusMilestoneService", () => ({
-  isBonusMilestoneCompleted: bonusMocks.isBonusMilestoneCompleted,
+  getBonusMilestoneRequestContext: bonusMocks.getBonusMilestoneRequestContext,
 }));
 
 vi.mock("axios", () => ({
@@ -34,12 +34,17 @@ beforeEach(() => {
 
 describe("Arcade v3 Bonus Milestone request", () => {
   it("submits true only after the current profile/period is confirmed", async () => {
-    bonusMocks.isBonusMilestoneCompleted.mockResolvedValue(true);
+    bonusMocks.getBonusMilestoneRequestContext.mockResolvedValue({
+      bonusMilestoneCompleted: true,
+      bonusMilestoneSeasonId: "2026",
+      bonusMilestonePeriod: "2026-07-13::2026-09-14",
+    });
 
     await ArcadeApiService.fetchArcadeData(PROFILE_URL);
 
-    expect(bonusMocks.isBonusMilestoneCompleted).toHaveBeenCalledWith(
+    expect(bonusMocks.getBonusMilestoneRequestContext).toHaveBeenCalledWith(
       PROFILE_URL,
+      undefined,
     );
     expect(axios.post).toHaveBeenCalledWith(
       "https://private-api.example.test/api/v3/arcade",
@@ -48,6 +53,8 @@ describe("Arcade v3 Bonus Milestone request", () => {
         profileId: "11111111-1111-4111-8111-111111111111",
         facilitator: {
           bonusMilestoneCompleted: true,
+          bonusMilestoneSeasonId: "2026",
+          bonusMilestonePeriod: "2026-07-13::2026-09-14",
         },
       }),
       expect.objectContaining({
@@ -59,8 +66,21 @@ describe("Arcade v3 Bonus Milestone request", () => {
     );
   });
 
+  it("rejects a pinned future score when an old API ignores the season parameter", async () => {
+    bonusMocks.getBonusMilestoneRequestContext.mockResolvedValue({ bonusMilestoneCompleted: false });
+
+    const result = await ArcadeApiService.fetchArcadeData(PROFILE_URL, "2027-s1");
+
+    expect(result).toBeNull();
+    expect(axios.post).toHaveBeenCalledWith(
+      "https://private-api.example.test/api/v3/arcade",
+      expect.objectContaining({ season: "2027-s1" }),
+      expect.any(Object),
+    );
+  });
+
   it("submits false when the current season has no claimable bonus", async () => {
-    bonusMocks.isBonusMilestoneCompleted.mockResolvedValue(false);
+    bonusMocks.getBonusMilestoneRequestContext.mockResolvedValue({ bonusMilestoneCompleted: false });
 
     await ArcadeApiService.fetchArcadeData(PROFILE_URL);
 

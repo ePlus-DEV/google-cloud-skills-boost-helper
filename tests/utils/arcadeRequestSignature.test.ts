@@ -1,19 +1,19 @@
 import { webcrypto } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { isBonusMilestoneCompletedMock } = vi.hoisted(() => ({
-  isBonusMilestoneCompletedMock: vi.fn(),
+const { getBonusMilestoneRequestContextMock } = vi.hoisted(() => ({
+  getBonusMilestoneRequestContextMock: vi.fn(),
 }));
 
 vi.mock("../../services/bonusMilestoneService", () => ({
-  isBonusMilestoneCompleted: isBonusMilestoneCompletedMock,
+  getBonusMilestoneRequestContext: getBonusMilestoneRequestContextMock,
 }));
 
 import { buildArcadeSignatureHeaders } from "../../utils/arcadeRequestSignature";
 
 describe("buildArcadeSignatureHeaders", () => {
   beforeEach(() => {
-    isBonusMilestoneCompletedMock.mockResolvedValue(false);
+    getBonusMilestoneRequestContextMock.mockResolvedValue({ bonusMilestoneCompleted: false });
     vi.stubGlobal("crypto", webcrypto as unknown as Crypto);
     vi.stubGlobal("browser", {
       runtime: {
@@ -71,7 +71,7 @@ describe("buildArcadeSignatureHeaders", () => {
     ).rejects.toThrow(/requires the \/api\/v3\/arcade endpoint/i);
   });
 
-  it("signs only the Bonus Milestone self-report flag with the manifest version", async () => {
+  it("signs the Bonus Milestone self-report context with the manifest version", async () => {
     const payload: Record<string, unknown> = {
       url: "https://www.skills.google/public_profiles/abc123",
       profileId: "abc123",
@@ -97,7 +97,11 @@ describe("buildArcadeSignatureHeaders", () => {
   });
 
   it("sends true when the user has manually confirmed Bonus Milestone", async () => {
-    isBonusMilestoneCompletedMock.mockResolvedValue(true);
+    getBonusMilestoneRequestContextMock.mockResolvedValue({
+      bonusMilestoneCompleted: true,
+      bonusMilestoneSeasonId: "2026",
+      bonusMilestonePeriod: "2026-07-13::2026-09-14",
+    });
     const payload: Record<string, unknown> = {
       url: "https://www.skills.google/public_profiles/abc123",
     };
@@ -107,7 +111,11 @@ describe("buildArcadeSignatureHeaders", () => {
       payload,
     );
 
-    expect(payload.facilitator).toEqual({ bonusMilestoneCompleted: true });
+    expect(payload.facilitator).toEqual({
+      bonusMilestoneCompleted: true,
+      bonusMilestoneSeasonId: "2026",
+      bonusMilestonePeriod: "2026-07-13::2026-09-14",
+    });
   });
 
   it("produces the same signature with or without a trailing endpoint slash", async () => {
