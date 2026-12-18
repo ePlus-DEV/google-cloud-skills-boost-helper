@@ -653,3 +653,71 @@ describe("AccountService.searchAccounts - extended", () => {
     expect(results).toHaveLength(0);
   });
 });
+
+// ─── validation, deduplication and serialization regressions ──────────────────
+
+describe("AccountService validation and import hardening", () => {
+  it("prevents updateAccount from overwriting the account id", async () => {
+    const acc1 = {
+      id: "acc1",
+      name: "Alice",
+      profileUrl: "https://www.skills.google/public_profiles/alice",
+      createdAt: new Date().toISOString(),
+      lastUsed: new Date().toISOString(),
+      facilitatorProgram: true,
+    };
+    await seedAccountsData({
+      accounts: { acc1 },
+      activeAccountId: "acc1",
+      settings: { enableSearchFeature: true },
+    });
+
+    await AccountService.updateAccount("acc1", {
+      id: "tampered_id",
+      nickname: "Main",
+    });
+
+    const stored = await fakeBrowser.storage.local.get("accountsData");
+    expect((stored.accountsData as any).accounts.acc1.id).toBe("acc1");
+    expect((stored.accountsData as any).accounts.acc1.nickname).toBe("Main");
+  });
+
+  it("deduplicates imported accounts with matching profileId and rejects invalid shapes", async () => {
+    await seedAccountsData({
+      accounts: {
+        existing: {
+          id: "existing",
+          name: "Existing",
+          profileUrl: "https://www.skills.google/public_profiles/abc123",
+          createdAt: new Date().toISOString(),
+          lastUsed: new Date().toISOString(),
+          facilitatorProgram: true,
+        },
+      },
+      activeAccountId: "existing",
+      settings: { enableSearchFeature: true },
+    });
+
+    const duplicateImport = JSON.stringify({
+      accounts: {
+        dup: {
+          id: "dup",
+          name: "Duplicate",
+          nickname: "Synced Nick",
+          profileUrl:
+            "https://www.cloudskillsboost.google/public_profiles/abc123",
+        },
+      },
+    });
+    expect(await AccountService.importAccounts(duplicateImport)).toBe(true);
+
+    const stored = await fakeBrowser.storage.local.get("accountsData");
+    const accounts = Object.values((stored.accountsData as any).accounts);
+    expect(accounts).toHaveLength(1);
+    expect((accounts[0] as any).nickname).toBe("Synced Nick");
+
+    expect(
+      await AccountService.importAccounts(JSON.stringify({ accounts: [] })),
+    ).toBe(false);
+  });
+});

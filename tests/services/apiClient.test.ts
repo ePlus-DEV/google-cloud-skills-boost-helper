@@ -67,4 +67,39 @@ describe("ApiClient.fetchPostsOfPublication", () => {
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
   });
+
+  it("does not drop punctuation-heavy or outline-extended queries before SearchService runs", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: vi.fn().mockResolvedValue([
+        {
+          _id: "post-genai",
+          title: "Build a Multi-Modal GenAI Application: Challenge Lab",
+          slug: "https://content.example.test/genai-challenge",
+          datePublished: "2026-08-11T00:00:00.000Z",
+        },
+        null,
+        { title: 123, slug: "invalid" },
+      ]),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await ApiClient.fetchPostsOfPublication({
+      publicationId: "unused",
+      query:
+        "Build a Multi-Modal GenAI Application: Challenge Lab - Task 1: Setup",
+    });
+
+    expect(result).toHaveLength(1);
+    expect(result[0]?.title).toContain("Multi-Modal GenAI");
+  });
+
+  it("returns empty array when WXT_API_URL is unset", async () => {
+    vi.stubEnv("WXT_API_URL", "");
+    const result = await ApiClient.fetchPostsOfPublication({
+      publicationId: "unused",
+      query: "Example Lab",
+    });
+    expect(result).toEqual([]);
+  });
 });

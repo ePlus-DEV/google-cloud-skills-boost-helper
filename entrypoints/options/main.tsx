@@ -14,7 +14,9 @@ document.title =
   browser.i18n.getMessage("optionsPageTitle") ||
   "Options - Google Cloud Skills Boost Helper";
 
-// Function to localize elements with data-i18n attributes
+/**
+ * Translate text nodes and attributes for every `[data-i18n]` element on the Options page.
+ */
 function localizeElements() {
   const elements = document.querySelectorAll("[data-i18n]");
   for (const element of elements) {
@@ -49,10 +51,12 @@ function localizeElements() {
   }
 }
 
-// Show appropriate store badge based on browser
-async function showBrowserStoreBadge() {
-  const chromeBadge = document.getElementById("chrome-store-badge");
-  const firefoxBadge = document.getElementById("firefox-store-badge");
+/**
+ * Reveal the store badge matching the active browser target while hiding the other.
+ */
+async function showBrowserStoreBadge(): Promise<void> {
+  const chromeBadge = document.getElementById("chrome-web-store-badge");
+  const firefoxBadge = document.getElementById("firefox-addon-store");
 
   if (await isFirefox()) {
     chromeBadge?.classList.add("hidden");
@@ -63,6 +67,9 @@ async function showBrowserStoreBadge() {
   }
 }
 
+/**
+ * Initialize Options localization, store badge visibility, settings service, and UI controls.
+ */
 async function initializeOptionsPage() {
   localizeElements();
   await showBrowserStoreBadge();

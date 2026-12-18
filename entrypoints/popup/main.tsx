@@ -596,7 +596,7 @@ async function applyCompactMode(compact: boolean) {
   await compactModeStorage.setValue(compact);
 }
 
-// Patch PopupUIService methods that un-hide sections — make them respect compact mode
+/** Patches PopupUIService methods that toggle section visibility so compact mode stays enforced. */
 function patchPopupUIServiceForCompact() {
   const origShowCountdown =
     PopupUIService.showCountdownDisplay.bind(PopupUIService);
@@ -678,13 +678,19 @@ document.addEventListener("keydown", async (e: KeyboardEvent) => {
 
 // Initialize theme
 (async () => {
-  const savedPalette = await getSavedCustomTheme();
-  applyCustomThemeVariables(savedPalette);
-  syncCustomThemeInputs(savedPalette);
+  try {
+    const savedPalette = await getSavedCustomTheme();
+    applyCustomThemeVariables(savedPalette);
+    syncCustomThemeInputs(savedPalette);
 
-  const savedTheme = await getSavedTheme();
-  await applyTheme(savedTheme);
-})();
+    const savedTheme = await getSavedTheme();
+    await applyTheme(savedTheme);
+  } finally {
+    document.documentElement.dataset.themeReady = "true";
+  }
+})().catch((error) => {
+  console.error("Failed to initialize popup theme:", error);
+});
 
 // Bind copy handler immediately so first click always works.
 setupCopyProfileButton();

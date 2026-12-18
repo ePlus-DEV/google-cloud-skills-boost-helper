@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.6] - 2026-11-03
+
+### :sparkles: Features
+
+- Suggest Arcade game Access Codes from the public `hoangsvit/arcade-crawler` feed using exact game-ID matching.
+- Prefill an empty Google Skills Join dialog code field (including open Shadow DOM), support optional `#access_code=...` links and provide a one-click Fill code action.
+- Keep Join confirmation manual. Do not suggest expired, reconstructed or conflicting game codes.
+- Localize the source-aware assistant across all 13 supported languages.
+- Open **View Monthly Labs** at `https://arcade.eplus.dev/#monthly-games` instead of the raw crawler JSON.
+
+### :lock: Privacy & permissions
+
+- Access only the public `raw.githubusercontent.com` crawler host, fetch without Google credentials and cache public game data for 30 minutes.
+- Keep `tabs` and `notifications` permissions removed.
+
+### :white_check_mark: Tests
+
+- Cover game-ID matching, code validation, cache/expiry, open Shadow DOM and the Chrome Web Store permission audit.
+
 ## [1.3.5] - 2026-10-30
 
 ### :bug: Bug Fixes

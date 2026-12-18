@@ -226,4 +226,82 @@ describe("Bonus Milestone claim UI", () => {
       document.getElementById("arcade-facilitator-points")?.textContent,
     ).toContain("✓ +10");
   });
+
+  it("shows an error and keeps Claim +10 when persistence does not succeed", async () => {
+    (
+      globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true;
+
+    const unpersistedState = {
+      completed: false,
+      enabled: true,
+      participating: true,
+      points: 10,
+      appliedPoints: 0,
+      milestoneBonusPoints: 0,
+      bonusIncludedInTotal: false,
+      profileUrl:
+        "https://www.skills.google/public_profiles/11111111-1111-4111-8111-111111111111",
+    };
+
+    serviceMocks.getBonusMilestoneControlState.mockResolvedValue(
+      unpersistedState,
+    );
+    serviceMocks.setActiveBonusMilestoneCompleted.mockResolvedValue(
+      unpersistedState,
+    );
+    serviceMocks.watchBonusMilestoneControlState.mockImplementation(
+      () => () => undefined,
+    );
+
+    document.body.innerHTML = `
+      <span id="arcade-points">100</span>
+      <div id="arcade-facilitator-points">+0</div>
+    `;
+
+    await act(async () => {
+      mountBonusMilestoneControl();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const host = document.getElementById("arcade-facilitator-points");
+    const claimButton = host?.querySelector<HTMLButtonElement>("button");
+    expect(claimButton?.textContent).toBe("Claim +10");
+
+    await act(async () => {
+      claimButton?.click();
+      await Promise.resolve();
+    });
+
+    const dialog = document.querySelector('[role="dialog"]');
+    const checkbox = dialog?.querySelector<HTMLInputElement>(
+      'input[type="checkbox"]',
+    );
+    const confirmButton = [
+      ...(dialog?.querySelectorAll<HTMLButtonElement>("button") ?? []),
+    ].find((button) => button.textContent?.includes("Confirm +10"));
+
+    expect(checkbox).not.toBeNull();
+    expect(confirmButton).toBeDefined();
+
+    await act(async () => {
+      checkbox?.click();
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      confirmButton?.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(serviceMocks.setActiveBonusMilestoneCompleted).toHaveBeenCalledWith(
+      true,
+    );
+    expect(claimButton?.textContent).toBe("Claim +10");
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+      browserMessages.bonusMilestoneError,
+    );
+  });
 });

@@ -1,5 +1,11 @@
 import UpdateNotificationService from "../../services/updateNotificationService";
 
+/**
+ * Looks up a localized i18n message string by key, falling back to the key name.
+ *
+ * @param key - Message catalog key defined in `public/_locales`.
+ * @returns Localized message text or `key` when unavailable.
+ */
 function getMessage(key: string): string {
   try {
     const lookupMessage = browser.i18n.getMessage as unknown as (
@@ -11,6 +17,12 @@ function getMessage(key: string): string {
   }
 }
 
+/**
+ * Shows a temporary status toast banner in the top-right corner of the Options page.
+ *
+ * @param message - Text to show inside the toast notification.
+ * @param type - Visual style (`success` or `error`) applied to the toast background.
+ */
 function showToast(message: string, type: "success" | "error" = "success") {
   const toast = document.createElement("div");
   toast.setAttribute("role", "status");
@@ -23,11 +35,15 @@ function showToast(message: string, type: "success" | "error" = "success") {
   setTimeout(() => toast.remove(), 3000);
 }
 
-function createToggle(
-  id: string,
-  headingId: string,
-  disabled = false,
-): string {
+/**
+ * Generates HTML markup for an accessible Tailwind toggle switch input.
+ *
+ * @param id - DOM element ID for the checkbox input.
+ * @param headingId - Element ID referenced via `aria-labelledby`.
+ * @param disabled - Whether the toggle is non-interactive and dimmed.
+ * @returns HTML markup string for the toggle control.
+ */
+function createToggle(id: string, headingId: string, disabled = false): string {
   return `
     <label class="relative inline-flex items-center ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}">
       <input type="checkbox" id="${id}" aria-labelledby="${headingId}" class="sr-only peer" ${disabled ? "disabled" : ""} />
@@ -37,6 +53,11 @@ function createToggle(
   `;
 }
 
+/**
+ * Creates the notification settings card section for Options.
+ *
+ * @returns Newly created `<section>` element containing update and push alert toggles.
+ */
 function createNotificationSection(): HTMLElement {
   const section = document.createElement("section");
   section.id = "notification-preferences-section";
@@ -93,11 +114,11 @@ function createNotificationSection(): HTMLElement {
                       ${getMessage("labelEnableNotifications")}
                     </h4>
                     <span class="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">
-                      ${getMessage("statusNotStarted")}
+                      ${getMessage("statusComingSoon")}
                     </span>
                   </div>
                   <p class="mt-1 text-sm text-gray-600 leading-relaxed">
-                    ${getMessage("notificationPermissionNote")}
+                    ${getMessage("descriptionPushNotificationsPlanned")}
                   </p>
                 </div>
               </div>
@@ -115,6 +136,11 @@ function createNotificationSection(): HTMLElement {
   return section;
 }
 
+/**
+ * Updates the What's New update notification checkbox and live status label.
+ *
+ * @param enabled - Whether What's New update notifications are currently enabled.
+ */
 function renderUpdateNotificationState(enabled: boolean): void {
   const toggle = document.getElementById(
     "changelog-notification-toggle",
@@ -129,18 +155,29 @@ function renderUpdateNotificationState(enabled: boolean): void {
   }
 }
 
+/**
+ * Loads the persisted What's New update notification preference and renders it in the UI.
+ *
+ * @returns Promise resolved after storage lookup and DOM sync complete.
+ */
 async function syncUpdateNotificationToggle(): Promise<void> {
   renderUpdateNotificationState(await UpdateNotificationService.isEnabled());
 }
 
+/**
+ * Persists changes to the What's New update notification toggle and shows localized feedback.
+ *
+ * @param enabled - Whether What's New update notifications should be enabled.
+ * @returns Promise resolved after storage persistence and status sync complete.
+ */
 async function handleUpdateNotificationToggle(enabled: boolean): Promise<void> {
   try {
     await UpdateNotificationService.setEnabled(enabled);
     renderUpdateNotificationState(enabled);
     showToast(
       enabled
-        ? getMessage("messageNotificationsEnabled")
-        : getMessage("messageNotificationsDisabled"),
+        ? getMessage("messageUpdateNotificationsEnabled")
+        : getMessage("messageUpdateNotificationsDisabled"),
     );
   } catch (error) {
     console.debug("Failed to update changelog notification setting:", error);
@@ -149,6 +186,9 @@ async function handleUpdateNotificationToggle(enabled: boolean): Promise<void> {
   }
 }
 
+/**
+ * Mounts and wires the notification preferences section inside the Options page.
+ */
 export function initNotificationSettings() {
   if (document.getElementById("notification-preferences-section")) return;
 
@@ -167,8 +207,12 @@ export function initNotificationSettings() {
     "changelog-notification-toggle",
   ) as HTMLInputElement | null;
   toggle?.addEventListener("change", () => {
-    void handleUpdateNotificationToggle(Boolean(toggle.checked));
+    handleUpdateNotificationToggle(Boolean(toggle.checked)).catch((error) => {
+      console.debug("Failed to handle update notification toggle:", error);
+    });
   });
 
-  void syncUpdateNotificationToggle();
+  syncUpdateNotificationToggle().catch((error) => {
+    console.debug("Failed to synchronize update notification toggle:", error);
+  });
 }

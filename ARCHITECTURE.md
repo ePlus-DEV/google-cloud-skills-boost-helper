@@ -60,7 +60,7 @@ Current behavior:
 - Canonicalizes supported legacy/current profile hosts.
 - Extracts the public profile ID.
 - Calls the configured **Arcade API v3** endpoint.
-- Builds the v3 request payload before signing.
+- Builds the v3 request payload before signing. The service accepts an optional pinned season ID, rejects mismatched responses, and reads additive Hub season metadata; the existing popup still uses the default mode.
 - Adds request-signature headers when the signing configuration is available.
 - Preserves successful API data even if non-critical post-processing fails.
 - Stores a `lastUpdated` timestamp with the snapshot.
@@ -136,7 +136,7 @@ Current behavior:
 - Avoids double counting when the API says the bonus is already included.
 - The claim chip is status-only: it triggers a signed API refresh and never adjusts the headline DOM total itself.
 - API point snapshots remain unmodified in extension storage; derived totals are only for presentation and toolbar badges.
-- Persists confirmation using a profile/period-scoped storage key.
+- Persists confirmation using a profile/period-scoped storage key (future API season IDs also form part of the key). The signed request binds a positive self-report to both its season ID and exact Facilitator window.
 - Supports undo.
 - Ignores stale confirmation for periods where the bonus is unavailable.
 
@@ -228,7 +228,7 @@ Behavior:
 
 - Remote values can update without publishing a new extension version.
 - Development can use local/default values.
-- Production gracefully falls back to configured defaults if Firebase is unavailable.
+- Production gracefully falls back to configured defaults if Firebase is unavailable. The Arcade fallback is the known 2026 cutoff (December 25, 23:59:59 GMT+5:30), not an invented future season. Facilitator settings remain independent. Explicit Arcade environment/Remote Config deadlines still override this fallback.
 - Fetches are memoized/throttled to avoid unnecessary Remote Config traffic.
 
 ---
@@ -593,7 +593,7 @@ explicit user confirmation
         ↓
 persist local self-reported state
         ↓
-next Arcade v3 request includes completion flag
+next Arcade v3 request includes scoped completion context
 ```
 
 ---
@@ -761,3 +761,33 @@ When a feature becomes real:
 5. include it in release notes/changelog.
 
 This keeps **current state** and **future state** from drifting into the same document.
+
+---
+
+## Arcade Access Code Assistant (v1.3.6)
+
+**Current code owners:** `entrypoints/arcade-access-code.content.ts`,
+`entrypoints/background.ts`, `services/arcadeAccessCodeService.ts`,
+`utils/arcadeAccessCode.ts` and `assets/arcade-access-code.css`.
+
+- Runs only on Google Skills `/games/{numericId}` pages, not lab routes.
+- Requests an exact game-ID match via extension messaging. The background fetches
+  `https://raw.githubusercontent.com/hoangsvit/arcade-crawler/refs/heads/main/data/arcade_monthly_games.json`
+  with omitted credentials. The manifest grants this _single_ public crawler host.
+- Stores a public snapshot in extension-local storage for 30 minutes; when offline,
+  a prior snapshot is only eligible for up to 12 hours and before the game's deadline.
+- Requires an `active`, non-reconstructed record with a well-formed Access Code and
+  a future deadline. Duplicate conflicting IDs, unrecognized pages and unknown
+  games produce no suggestion. No fuzzy title matching or invented codes.
+- Optionally accepts a user-supplied `#access_code=...` fragment (not a Google API
+  parameter). Removes the fragment from the address bar after filling.
+- Finds the visible `input[name="access_code"]` through nested open Shadow Roots,
+  sets the native input value and dispatches composed input/change events.
+  It never clicks Join, submits a form, or bypasses Google's code validation.
+- Provides a small translated (13 locale) ShadowRoot UI showing the suggested code, its crawler provenance, a manual fill action, and a **View Monthly Labs** link to `https://arcade.eplus.dev/#monthly-games` instead of the raw JSON file. Empty fields are prefilled at most once; existing typed data is never overwritten automatically.
+- No cookies, tokens, account records or profiles are sent to the crawler. The
+  code itself is public data; the extension does not log it.
+
+**Known limitations:** Google Skills can change its modal or use closed Shadow Roots;
+in those cases the extension fails safely, allowing manual entry. Unpublished or
+expired codes are not suggested. Preview/release requires Google Skills manual QA.

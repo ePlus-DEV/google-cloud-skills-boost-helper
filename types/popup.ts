@@ -50,8 +50,25 @@ export interface FacilitatorApiMetadata {
   milestones?: FacilitatorMilestoneRule[];
 }
 
+/** Server-owned scoring season metadata; absent in previously cached responses. */
+export interface ArcadeSeasonMetadata {
+  id: string;
+  name: string;
+  startsAt: string;
+  endsAt: string;
+  endsAtTimestamp: string;
+  timezone: string;
+  status: "scheduled" | "active" | "ended" | "paused";
+  earningOpen: boolean;
+  queryEnabled: boolean;
+  visible: boolean;
+  rulesetStatus: string;
+  tiers: Array<{ points: number; league: string }>;
+}
+
 export interface ArcadeData {
   success?: boolean;
+  season?: ArcadeSeasonMetadata;
   apiVersion?: number;
   userDetails?: UserDetail | UserDetail[]; // Support both single object and array
   arcadePoints?: {
