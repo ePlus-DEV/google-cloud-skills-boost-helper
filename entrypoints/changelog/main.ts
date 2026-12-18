@@ -3,6 +3,12 @@ import UpdateNotificationService from "../../services/updateNotificationService"
 import { MARKDOWN_CONFIG } from "../../utils/config";
 import { isFirefox } from "../../services/browserService";
 
+/**
+ * Looks up a localized i18n message string by key, falling back to the key name.
+ *
+ * @param key - Message catalog key defined in `public/_locales`.
+ * @returns Localized message text or `key` when unavailable.
+ */
 function getMessage(key: string): string {
   try {
     const lookupMessage = browser.i18n.getMessage as unknown as (
@@ -16,6 +22,9 @@ function getMessage(key: string): string {
 
 document.title = getMessage("changelogPageTitle");
 
+/**
+ * Replaces text content of all elements carrying `[data-i18n]` attributes with localized strings.
+ */
 function localizeElements(): void {
   for (const element of document.querySelectorAll<HTMLElement>("[data-i18n]")) {
     const key = element.dataset.i18n;
@@ -25,6 +34,12 @@ function localizeElements(): void {
   }
 }
 
+/**
+ * Displays a temporary toast banner inside the changelog page for preference save feedback.
+ *
+ * @param message - Text to show inside the toast notification.
+ * @param type - Visual variant selecting success or error styling and ARIA role.
+ */
 function showToast(
   message: string,
   type: "success" | "error" = "success",
@@ -54,10 +69,22 @@ function showToast(
   window.setTimeout(() => toast.remove(), 3000);
 }
 
+/**
+ * Reads a named query parameter from the current changelog page URL.
+ *
+ * @param name - Query parameter key to look up.
+ * @returns Parameter value if present, or `null`.
+ */
 function getQueryParam(name: string): string | null {
   return new URLSearchParams(window.location.search).get(name);
 }
 
+/**
+ * Converts heading text into an anchor-safe lowercase kebab-case identifier.
+ *
+ * @param value - Raw heading string to convert.
+ * @returns Normalized slug identifier.
+ */
 function slugify(value: string): string {
   return value
     .toLowerCase()
@@ -65,6 +92,9 @@ function slugify(value: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+/**
+ * Assigns stable IDs, click-to-copy deep links, and initial scroll handling to changelog headings.
+ */
 function addHeadingIds(): void {
   const markdownContent = document.querySelector(".markdown-content");
   if (!markdownContent) return;
@@ -159,6 +189,11 @@ function createUpdatePreferenceCard(): HTMLElement {
   return card;
 }
 
+/**
+ * Updates the update-notification checkbox and its accessible status label.
+ *
+ * @param enabled - Whether update notifications are currently enabled.
+ */
 function renderPreference(enabled: boolean): void {
   const toggle = document.getElementById(
     "changelog-preference-toggle",
@@ -219,6 +254,11 @@ async function initializeUpdatePreference(): Promise<void> {
   });
 }
 
+/**
+ * Fetches and renders remote changelog markdown content or displays a localized error fallback.
+ *
+ * @returns Promise resolved once markdown rendering settles.
+ */
 async function loadChangelog(): Promise<void> {
   const preferredId = MARKDOWN_CONFIG.DEFAULT_CONTAINER_ID;
   const containerId =
@@ -243,6 +283,9 @@ async function loadChangelog(): Promise<void> {
   window.setTimeout(addHeadingIds, 100);
 }
 
+/**
+ * Configures the back link, version pill, and version-specific page title when provided.
+ */
 function initializeNavigation(): void {
   const backButton = document.getElementById("back-button");
   const backLabel = backButton?.querySelector("span");
@@ -259,6 +302,11 @@ function initializeNavigation(): void {
     document.title = `${getMessage("changelogWhatsNew")} - v${version}`;
 }
 
+/**
+ * Reveals the browser-appropriate store review badge based on the runtime environment.
+ *
+ * @returns Promise resolved after updating store badge visibility.
+ */
 async function showBrowserStoreBadge(): Promise<void> {
   const firefox = await isFirefox();
   document

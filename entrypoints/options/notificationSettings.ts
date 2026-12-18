@@ -1,5 +1,11 @@
 import UpdateNotificationService from "../../services/updateNotificationService";
 
+/**
+ * Looks up a localized i18n message string by key, falling back to the key name.
+ *
+ * @param key - Message catalog key defined in `public/_locales`.
+ * @returns Localized message text or `key` when unavailable.
+ */
 function getMessage(key: string): string {
   try {
     const lookupMessage = browser.i18n.getMessage as unknown as (
@@ -11,6 +17,12 @@ function getMessage(key: string): string {
   }
 }
 
+/**
+ * Shows a temporary status toast banner in the top-right corner of the Options page.
+ *
+ * @param message - Text to show inside the toast notification.
+ * @param type - Visual style (`success` or `error`) applied to the toast background.
+ */
 function showToast(message: string, type: "success" | "error" = "success") {
   const toast = document.createElement("div");
   toast.setAttribute("role", "status");
@@ -23,6 +35,14 @@ function showToast(message: string, type: "success" | "error" = "success") {
   setTimeout(() => toast.remove(), 3000);
 }
 
+/**
+ * Generates HTML markup for an accessible Tailwind toggle switch input.
+ *
+ * @param id - DOM element ID for the checkbox input.
+ * @param headingId - Element ID referenced via `aria-labelledby`.
+ * @param disabled - Whether the toggle is non-interactive and dimmed.
+ * @returns HTML markup string for the toggle control.
+ */
 function createToggle(id: string, headingId: string, disabled = false): string {
   return `
     <label class="relative inline-flex items-center ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}">
@@ -116,6 +136,11 @@ function createNotificationSection(): HTMLElement {
   return section;
 }
 
+/**
+ * Updates the What's New update notification checkbox and live status label.
+ *
+ * @param enabled - Whether What's New update notifications are currently enabled.
+ */
 function renderUpdateNotificationState(enabled: boolean): void {
   const toggle = document.getElementById(
     "changelog-notification-toggle",
@@ -130,6 +155,11 @@ function renderUpdateNotificationState(enabled: boolean): void {
   }
 }
 
+/**
+ * Loads the persisted What's New update notification preference and renders it in the UI.
+ *
+ * @returns Promise resolved after storage lookup and DOM sync complete.
+ */
 async function syncUpdateNotificationToggle(): Promise<void> {
   renderUpdateNotificationState(await UpdateNotificationService.isEnabled());
 }

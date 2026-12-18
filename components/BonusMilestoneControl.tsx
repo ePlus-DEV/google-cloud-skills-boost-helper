@@ -97,9 +97,11 @@ function BonusMilestoneControl() {
   }, []);
 
   useEffect(
+    /** Subscribes to active account/period changes so the control reflects updated storage state. */
     function subscribeToBonusMilestoneState() {
       reload().catch(() => null);
       return watchBonusMilestoneControlState(
+        /** Refreshes control state when active account or Arcade storage changes. */
         function reloadAfterAccountChange() {
           reload().catch(() => null);
         },

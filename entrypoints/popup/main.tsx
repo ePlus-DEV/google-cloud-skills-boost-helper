@@ -596,7 +596,7 @@ async function applyCompactMode(compact: boolean) {
   await compactModeStorage.setValue(compact);
 }
 
-// Patch PopupUIService methods that un-hide sections — make them respect compact mode
+/** Patches PopupUIService methods that toggle section visibility so compact mode stays enforced. */
 function patchPopupUIServiceForCompact() {
   const origShowCountdown =
     PopupUIService.showCountdownDisplay.bind(PopupUIService);
