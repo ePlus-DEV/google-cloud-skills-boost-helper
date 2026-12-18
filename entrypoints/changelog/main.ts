@@ -25,7 +25,10 @@ function localizeElements(): void {
   }
 }
 
-function showToast(message: string, type: "success" | "error" = "success"): void {
+function showToast(
+  message: string,
+  type: "success" | "error" = "success",
+): void {
   document.getElementById("changelog-preference-toast")?.remove();
 
   const toast = document.createElement("div");
@@ -37,7 +40,10 @@ function showToast(message: string, type: "success" | "error" = "success"): void
   }`;
 
   const icon = document.createElement("i");
-  icon.className = type === "success" ? "fa-solid fa-circle-check" : "fa-solid fa-circle-exclamation";
+  icon.className =
+    type === "success"
+      ? "fa-solid fa-circle-check"
+      : "fa-solid fa-circle-exclamation";
   icon.setAttribute("aria-hidden", "true");
 
   const label = document.createElement("span");
@@ -115,6 +121,11 @@ function addHeadingIds(): void {
   }, 400);
 }
 
+/**
+ * Builds the changelog update-notification preference banner card.
+ *
+ * @returns Newly constructed section element for `#changelog-update-preference`.
+ */
 function createUpdatePreferenceCard(): HTMLElement {
   const card = document.createElement("section");
   card.id = "changelog-update-preference";
@@ -128,7 +139,7 @@ function createUpdatePreferenceCard(): HTMLElement {
         </div>
         <div>
           <h2 id="changelog-preference-heading" class="font-semibold text-gray-900">
-            ${getMessage("labelEnableNotifications")}
+            ${getMessage("changelogWhatsNew")}
           </h2>
           <p class="mt-1 text-sm text-gray-600">
             ${getMessage("changelogLatestUpdates")}
@@ -161,6 +172,11 @@ function renderPreference(enabled: boolean): void {
   }
 }
 
+/**
+ * Mounts the update-notification preference card and wires storage synchronization on change.
+ *
+ * @returns Promise resolved after initial toggle state is rendered.
+ */
 async function initializeUpdatePreference(): Promise<void> {
   const configuredContainer = document.getElementById(
     MARKDOWN_CONFIG.DEFAULT_CONTAINER_ID,
@@ -168,7 +184,11 @@ async function initializeUpdatePreference(): Promise<void> {
   const container =
     configuredContainer ?? document.getElementById("changelog-content");
   const parent = container?.parentElement;
-  if (!parent || !container || document.getElementById("changelog-update-preference")) {
+  if (
+    !parent ||
+    !container ||
+    document.getElementById("changelog-update-preference")
+  ) {
     return;
   }
 
@@ -186,8 +206,8 @@ async function initializeUpdatePreference(): Promise<void> {
       renderPreference(toggle.checked);
       showToast(
         toggle.checked
-          ? getMessage("messageNotificationsEnabled")
-          : getMessage("messageNotificationsDisabled"),
+          ? getMessage("messageUpdateNotificationsEnabled")
+          : getMessage("messageUpdateNotificationsDisabled"),
       );
     } catch (error) {
       console.debug("Failed to save changelog preference:", error);
@@ -235,7 +255,8 @@ function initializeNavigation(): void {
   const version = getQueryParam("version");
   const versionBadge = document.getElementById("version-number");
   if (versionBadge) versionBadge.textContent = version ? `v${version}` : "";
-  if (version) document.title = `${getMessage("changelogWhatsNew")} - v${version}`;
+  if (version)
+    document.title = `${getMessage("changelogWhatsNew")} - v${version}`;
 }
 
 async function showBrowserStoreBadge(): Promise<void> {
@@ -250,6 +271,15 @@ async function showBrowserStoreBadge(): Promise<void> {
 
 localizeElements();
 initializeNavigation();
-void initializeUpdatePreference();
-void loadChangelog();
-void showBrowserStoreBadge();
+initializeUpdatePreference().catch((error) => {
+  console.debug(
+    "Failed to initialize changelog notification preference:",
+    error,
+  );
+});
+loadChangelog().catch((error) => {
+  console.debug("Failed to load changelog page:", error);
+});
+showBrowserStoreBadge().catch((error) => {
+  console.debug("Failed to determine browser store badge:", error);
+});

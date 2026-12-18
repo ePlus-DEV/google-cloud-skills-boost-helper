@@ -19,7 +19,10 @@ const ExportService = {
   },
 
   /**
-   * Export badges as CSV and trigger download
+   * Export badges as UTF-8 BOM CSV and trigger a browser download.
+   *
+   * @param badges - Earned badge entries to serialize into CSV rows.
+   * @param filename - Base output filename without the `.csv` extension.
    */
   exportBadgesAsCSV(badges: BadgeData[], filename = "badges"): void {
     const headers = ["Title", "Date Earned", "Points", "Image URL"];
@@ -30,7 +33,7 @@ const ExportService = {
       this.escapeCsvField(badge.imageURL),
     ]);
 
-    const csv = [headers, ...rows].map((r) => r.join(",")).join("\n");
+    const csv = `\uFEFF${[headers, ...rows].map((row) => row.join(",")).join("\n")}`;
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     this.triggerDownload(blob, `${filename}.csv`);
   },
@@ -58,34 +61,48 @@ const ExportService = {
   },
 
   /**
-   * Escape a CSV field value (wrap in quotes if it contains comma, quote, or newline)
+   * Escape a CSV field value, guarding against formula injection (including leading whitespace,
+   * tabs, and carriage returns) and RFC 4180 quoting rules.
+   *
+   * @param value - Raw cell value to sanitize for spreadsheet CSV output.
+   * @returns Safely escaped CSV field string.
    */
   escapeCsvField(value: string): string {
-    // Mitigate CSV/Formula injection by prefixing values that start with
-    // =, +, -, or @ with a single quote so spreadsheet apps treat them as text.
+    // Mitigate CSV/Formula injection across spreadsheet parsers even with leading whitespace,
+    // tabs, or carriage returns before formula trigger characters.
     let safe = value;
-    if (/^[=+\-@]/.test(safe)) {
+    if (/^\s*[=+\-@]|^[\t\r]/.test(safe)) {
       safe = `'${safe}`;
     }
 
-    if (/[",\n\r]/.test(safe)) {
+    if (/[",\n\r\t]/.test(safe)) {
       return `"${safe.replaceAll('"', '""')}"`;
     }
     return safe;
   },
 
   /**
-   * Trigger a file download in the browser
+   * Trigger a file download in the browser by attaching a temporary anchor element cleanly.
+   *
+   * @param blob - Serialized file payload to download.
+   * @param filename - Suggested target filename including extension.
    */
   triggerDownload(blob: Blob, filename: string): void {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
     anchor.download = filename;
-    anchor.click();
-    // Revoking synchronously can race the download start (notably on
-    // Firefox) and silently truncate it — defer the cleanup.
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    anchor.style.display = "none";
+    const container = document.body || document.documentElement;
+    container?.appendChild(anchor);
+    try {
+      anchor.click();
+    } finally {
+      anchor.remove();
+      // Revoking synchronously can race the download start (notably on
+      // Firefox) and silently truncate it — defer the cleanup.
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    }
   },
 };
 
