@@ -1003,5 +1003,65 @@
   },
   "arcadeCodeViewMonthlyLabs": {
     "message": "查看本月实验"
+  },
+  "changelogPageTitle": {
+    "message": "新增内容 - Google Cloud Skills Boost Helper"
+  },
+  "descriptionEnableEplusSearch": {
+    "message": "在快捷搜索选项中包含 ePlus 搜索。"
+  },
+  "totalPoints": {
+    "message": "总积分"
+  },
+  "totalLabel": {
+    "message": "总计:"
+  },
+  "themeModalTitle": {
+    "message": "选择主题"
+  },
+  "themeModalSubtitle": {
+    "message": "自动保存"
+  },
+  "themeCustomPaletteTitle": {
+    "message": "自定义调色板"
+  },
+  "themeNameDark": {
+    "message": "深色"
+  },
+  "themeNameLight": {
+    "message": "浅色"
+  },
+  "themeNameOcean": {
+    "message": "海洋"
+  },
+  "themeNameSunset": {
+    "message": "日落"
+  },
+  "themeNameForest": {
+    "message": "森林"
+  },
+  "themeNameViolet": {
+    "message": "紫罗兰"
+  },
+  "themeNameMidnight": {
+    "message": "午夜"
+  },
+  "themeNameRose": {
+    "message": "玫瑰"
+  },
+  "themeNameCustom": {
+    "message": "自定义"
+  },
+  "messageUpdateNotificationsEnabled": {
+    "message": "已启用“新增内容”更新通知"
+  },
+  "messageUpdateNotificationsDisabled": {
+    "message": "已停用“新增内容”更新通知"
+  },
+  "statusComingSoon": {
+    "message": "即将推出"
+  },
+  "descriptionPushNotificationsPlanned": {
+    "message": "浏览器推送提醒计划在未来更新中推出。"
   }
 }

@@ -1003,5 +1003,65 @@
   },
   "arcadeCodeViewMonthlyLabs": {
     "message": "View Monthly Labs"
+  },
+  "changelogPageTitle": {
+    "message": "What's New - Google Cloud Skills Boost Helper"
+  },
+  "descriptionEnableEplusSearch": {
+    "message": "Include ePlus Search among quick search options."
+  },
+  "totalPoints": {
+    "message": "Total Points"
+  },
+  "totalLabel": {
+    "message": "Total:"
+  },
+  "themeModalTitle": {
+    "message": "Choose Theme"
+  },
+  "themeModalSubtitle": {
+    "message": "Saved automatically"
+  },
+  "themeCustomPaletteTitle": {
+    "message": "Custom Palette"
+  },
+  "themeNameDark": {
+    "message": "Dark"
+  },
+  "themeNameLight": {
+    "message": "Light"
+  },
+  "themeNameOcean": {
+    "message": "Ocean"
+  },
+  "themeNameSunset": {
+    "message": "Sunset"
+  },
+  "themeNameForest": {
+    "message": "Forest"
+  },
+  "themeNameViolet": {
+    "message": "Violet"
+  },
+  "themeNameMidnight": {
+    "message": "Midnight"
+  },
+  "themeNameRose": {
+    "message": "Rose"
+  },
+  "themeNameCustom": {
+    "message": "Custom"
+  },
+  "messageUpdateNotificationsEnabled": {
+    "message": "What's New update notifications enabled"
+  },
+  "messageUpdateNotificationsDisabled": {
+    "message": "What's New update notifications disabled"
+  },
+  "statusComingSoon": {
+    "message": "Coming soon"
+  },
+  "descriptionPushNotificationsPlanned": {
+    "message": "Browser push alerts are planned for a future update."
   }
 }

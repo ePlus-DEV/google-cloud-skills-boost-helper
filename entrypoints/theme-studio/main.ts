@@ -200,6 +200,78 @@ function applyPaletteToPreview(palette: CustomThemePalette): void {
 }
 
 /** Samples the current computed colors from the popup preview iframe and returns them as a `CustomThemePalette`. */
+/**
+ * Resolves the effective accent color from the loaded popup preview document across presets,
+ * light mode, and custom themes.
+ *
+ * @param previewDoc - Loaded popup preview document.
+ * @returns Computed hex or RGB color string, or an empty string when unavailable.
+ */
+function samplePreviewAccentColor(previewDoc: Document): string {
+  if (previewDoc.body?.classList.contains("theme-custom")) {
+    const customAccent = previewDoc.documentElement
+      ? getComputedStyle(previewDoc.documentElement)
+          .getPropertyValue("--custom-accent")
+          .trim()
+      : "";
+    if (customAccent) {
+      return customAccent;
+    }
+  }
+
+  if (previewDoc.body?.classList.contains("theme-light")) {
+    return (
+      getComputedColor(
+        previewDoc,
+        ".theme-toggle-button .theme-icon",
+        "color",
+      ) ||
+      getComputedColor(
+        previewDoc,
+        ".absolute.opacity-20 .bg-purple-500",
+        "backgroundColor",
+      )
+    );
+  }
+
+  return (
+    getComputedColor(
+      previewDoc,
+      ".absolute.opacity-20 .bg-purple-500",
+      "backgroundColor",
+    ) ||
+    getComputedColor(previewDoc, ".theme-toggle-button .theme-icon", "color")
+  );
+}
+
+/**
+ * Waits until the preview popup iframe signals that stored theme classes and variables have applied.
+ *
+ * @param previewFrame - Iframe element hosting the popup preview document.
+ * @param timeoutMs - Maximum wait duration in milliseconds before continuing cleanly.
+ * @returns Promise resolved once theme initialization completes or times out.
+ */
+async function waitForPreviewThemeReady(
+  previewFrame: HTMLIFrameElement,
+  timeoutMs = 2000,
+): Promise<void> {
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < timeoutMs) {
+    const previewDoc = previewFrame.contentDocument;
+    if (previewDoc?.documentElement?.dataset.themeReady === "true") {
+      return;
+    }
+    await new Promise<void>((resolve) => {
+      window.setTimeout(resolve, 25);
+    });
+  }
+}
+
+/**
+ * Samples the active palette colors from the rendered popup preview document.
+ *
+ * @returns Sanitized `CustomThemePalette` extracted from computed styles in the preview iframe.
+ */
 function samplePaletteFromPreview(): CustomThemePalette {
   const previewDoc = getPreviewDocument();
   if (!previewDoc) return { ...DARK_BASELINE };
@@ -216,11 +288,7 @@ function samplePaletteFromPreview(): CustomThemePalette {
     backgroundStart: gradientColors[0],
     backgroundMiddle: gradientColors[1],
     backgroundEnd: gradientColors[2] || gradientColors[0],
-    accent: getComputedColor(
-      previewDoc,
-      ".absolute.opacity-20 .bg-purple-500",
-      "backgroundColor",
-    ),
+    accent: samplePreviewAccentColor(previewDoc),
     arcadePoints: getComputedColor(previewDoc, "#arcade-points", "color"),
     textPrimary: getComputedColor(previewDoc, ".text-white", "color"),
     textSecondary:
@@ -250,6 +318,8 @@ async function loadPopupPreview(): Promise<void> {
     previewFrame.addEventListener("load", onLoad);
     previewFrame.src = chrome.runtime.getURL("popup.html");
   });
+
+  await waitForPreviewThemeReady(previewFrame);
 }
 
 /** Reads the current values from all color inputs in the studio form and returns them as a sanitized `CustomThemePalette`. */
@@ -366,13 +436,26 @@ async function initialize(): Promise<void> {
     applyPaletteToPreview(DARK_BASELINE);
   });
 
-  const syncButton = document.getElementById("sync-from-popup");
+  const syncButton = document.getElementById(
+    "sync-from-popup",
+  ) as HTMLButtonElement | null;
+  let isSyncingFromPopup = false;
   syncButton?.addEventListener("click", async () => {
-    await loadPopupPreview();
-    const sampledPalette = samplePaletteFromPreview();
-    syncInputs(sampledPalette);
-    applyPaletteToPreview(sampledPalette);
+    if (isSyncingFromPopup) return;
+    isSyncingFromPopup = true;
+    syncButton.disabled = true;
+    try {
+      await loadPopupPreview();
+      const sampledPalette = samplePaletteFromPreview();
+      syncInputs(sampledPalette);
+      applyPaletteToPreview(sampledPalette);
+    } finally {
+      syncButton.disabled = false;
+      isSyncingFromPopup = false;
+    }
   });
 }
 
-initialize();
+initialize().catch((error) => {
+  console.error("Failed to initialize Theme Studio:", error);
+});

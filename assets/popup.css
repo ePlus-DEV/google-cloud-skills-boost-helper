@@ -261,6 +261,7 @@ body.theme-light #popup-content #user-name span {
   color: #312e81 !important;
 }
 
+body.theme-light #popup-content .text-white\/80,
 body.theme-light #popup-content .text-white\/70 {
   color: #475569 !important;
 }
@@ -270,8 +271,9 @@ body.theme-light #popup-content .text-white\/90 {
 }
 
 /* Improve readability for secondary text in light theme */
-body.theme-light #popup-content .text-white\/60 {
-  color: #64748b !important;
+body.theme-light #popup-content .text-white\/60,
+body.theme-light #popup-content #keyboard-hint {
+  color: #475569 !important;
 }
 
 body.theme-light #popup-content .text-gray-300 {
@@ -1084,12 +1086,21 @@ body.theme-light #theme-modal .text-white {
   color: #ffffff !important;
 }
 
+body.theme-light #theme-modal .text-white\/75 {
+  color: rgba(255, 255, 255, 0.75) !important;
+}
+
 body.theme-light #theme-modal .text-white\/70 {
   color: rgba(255, 255, 255, 0.7) !important;
 }
 
 body.theme-light #theme-modal .text-white\/60 {
   color: rgba(255, 255, 255, 0.6) !important;
+}
+
+body.theme-light #theme-modal .text-white\/50,
+body.theme-light #theme-modal .text-white\/40 {
+  color: rgba(255, 255, 255, 0.7) !important;
 }
 
 body.theme-light #theme-modal .text-white\/80 {
@@ -1150,7 +1161,11 @@ body.theme-light #theme-modal .text-white\/80 {
 }
 
 .theme-card-footer--light {
-  background: rgba(255, 255, 255, 0.15);
+  background: #e2e8f0;
+}
+
+.theme-card-footer--light .theme-card-name {
+  color: #0f172a;
 }
 
 .theme-card-name {

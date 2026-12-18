@@ -1003,5 +1003,65 @@
   },
   "arcadeCodeViewMonthlyLabs": {
     "message": "Visualizza i lab del mese"
+  },
+  "changelogPageTitle": {
+    "message": "Novità - Google Cloud Skills Boost Helper"
+  },
+  "descriptionEnableEplusSearch": {
+    "message": "Includi la ricerca ePlus tra le opzioni di ricerca rapida."
+  },
+  "totalPoints": {
+    "message": "Punti totali"
+  },
+  "totalLabel": {
+    "message": "Totale:"
+  },
+  "themeModalTitle": {
+    "message": "Scegli tema"
+  },
+  "themeModalSubtitle": {
+    "message": "Salvato automaticamente"
+  },
+  "themeCustomPaletteTitle": {
+    "message": "Tavolozza personalizzata"
+  },
+  "themeNameDark": {
+    "message": "Scuro"
+  },
+  "themeNameLight": {
+    "message": "Chiaro"
+  },
+  "themeNameOcean": {
+    "message": "Oceano"
+  },
+  "themeNameSunset": {
+    "message": "Tramonto"
+  },
+  "themeNameForest": {
+    "message": "Foresta"
+  },
+  "themeNameViolet": {
+    "message": "Viola"
+  },
+  "themeNameMidnight": {
+    "message": "Mezzanotte"
+  },
+  "themeNameRose": {
+    "message": "Rosa"
+  },
+  "themeNameCustom": {
+    "message": "Personalizzato"
+  },
+  "messageUpdateNotificationsEnabled": {
+    "message": "Notifiche degli aggiornamenti delle Novità attivate"
+  },
+  "messageUpdateNotificationsDisabled": {
+    "message": "Notifiche degli aggiornamenti delle Novità disattivate"
+  },
+  "statusComingSoon": {
+    "message": "In arrivo"
+  },
+  "descriptionPushNotificationsPlanned": {
+    "message": "Le notifiche push del browser sono previste in un prossimo aggiornamento."
   }
 }

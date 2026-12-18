@@ -1003,5 +1003,65 @@
   },
   "arcadeCodeViewMonthlyLabs": {
     "message": "이번 달 실습 보기"
+  },
+  "changelogPageTitle": {
+    "message": "새로운 기능 - Google Cloud Skills Boost Helper"
+  },
+  "descriptionEnableEplusSearch": {
+    "message": "빠른 검색 옵션에 ePlus 검색을 포함합니다."
+  },
+  "totalPoints": {
+    "message": "총 포인트"
+  },
+  "totalLabel": {
+    "message": "합계:"
+  },
+  "themeModalTitle": {
+    "message": "테마 선택"
+  },
+  "themeModalSubtitle": {
+    "message": "자동 저장"
+  },
+  "themeCustomPaletteTitle": {
+    "message": "사용자 지정 팔레트"
+  },
+  "themeNameDark": {
+    "message": "다크"
+  },
+  "themeNameLight": {
+    "message": "라이트"
+  },
+  "themeNameOcean": {
+    "message": "오션"
+  },
+  "themeNameSunset": {
+    "message": "선셋"
+  },
+  "themeNameForest": {
+    "message": "포레스트"
+  },
+  "themeNameViolet": {
+    "message": "바이올렛"
+  },
+  "themeNameMidnight": {
+    "message": "미드나이트"
+  },
+  "themeNameRose": {
+    "message": "로즈"
+  },
+  "themeNameCustom": {
+    "message": "사용자 지정"
+  },
+  "messageUpdateNotificationsEnabled": {
+    "message": "새로운 기능 업데이트 알림이 활성화되었습니다"
+  },
+  "messageUpdateNotificationsDisabled": {
+    "message": "새로운 기능 업데이트 알림이 비활성화되었습니다"
+  },
+  "statusComingSoon": {
+    "message": "출시 예정"
+  },
+  "descriptionPushNotificationsPlanned": {
+    "message": "브라우저 푸시 알림은 향후 업데이트에서 지원될 예정입니다."
   }
 }

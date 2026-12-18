@@ -1003,5 +1003,65 @@
   },
   "arcadeCodeViewMonthlyLabs": {
     "message": "今月のラボを見る"
+  },
+  "changelogPageTitle": {
+    "message": "新機能 - Google Cloud Skills Boost Helper"
+  },
+  "descriptionEnableEplusSearch": {
+    "message": "クイック検索オプションに ePlus 検索を含めます。"
+  },
+  "totalPoints": {
+    "message": "合計ポイント"
+  },
+  "totalLabel": {
+    "message": "合計:"
+  },
+  "themeModalTitle": {
+    "message": "テーマを選択"
+  },
+  "themeModalSubtitle": {
+    "message": "自動保存"
+  },
+  "themeCustomPaletteTitle": {
+    "message": "カスタムパレット"
+  },
+  "themeNameDark": {
+    "message": "ダーク"
+  },
+  "themeNameLight": {
+    "message": "ライト"
+  },
+  "themeNameOcean": {
+    "message": "オーシャン"
+  },
+  "themeNameSunset": {
+    "message": "サンセット"
+  },
+  "themeNameForest": {
+    "message": "フォレスト"
+  },
+  "themeNameViolet": {
+    "message": "バイオレット"
+  },
+  "themeNameMidnight": {
+    "message": "ミッドナイト"
+  },
+  "themeNameRose": {
+    "message": "ローズ"
+  },
+  "themeNameCustom": {
+    "message": "カスタム"
+  },
+  "messageUpdateNotificationsEnabled": {
+    "message": "新機能の更新通知が有効になりました"
+  },
+  "messageUpdateNotificationsDisabled": {
+    "message": "新機能の更新通知が無効になりました"
+  },
+  "statusComingSoon": {
+    "message": "近日公開"
+  },
+  "descriptionPushNotificationsPlanned": {
+    "message": "ブラウザのプッシュ通知は今後のアップデートで対応予定です。"
   }
 }

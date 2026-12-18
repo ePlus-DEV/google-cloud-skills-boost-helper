@@ -1003,5 +1003,65 @@
   },
   "arcadeCodeViewMonthlyLabs": {
     "message": "इस महीने की लैब देखें"
+  },
+  "changelogPageTitle": {
+    "message": "नया क्या है - Google Cloud Skills Boost Helper"
+  },
+  "descriptionEnableEplusSearch": {
+    "message": "त्वरित खोज विकल्पों में ePlus खोज शामिल करें।"
+  },
+  "totalPoints": {
+    "message": "कुल पॉइंट"
+  },
+  "totalLabel": {
+    "message": "कुल:"
+  },
+  "themeModalTitle": {
+    "message": "थीम चुनें"
+  },
+  "themeModalSubtitle": {
+    "message": "स्वचालित रूप से सहेजा गया"
+  },
+  "themeCustomPaletteTitle": {
+    "message": "कस्टम पैलेट"
+  },
+  "themeNameDark": {
+    "message": "डार्क"
+  },
+  "themeNameLight": {
+    "message": "लाइट"
+  },
+  "themeNameOcean": {
+    "message": "ओशन"
+  },
+  "themeNameSunset": {
+    "message": "सनसेट"
+  },
+  "themeNameForest": {
+    "message": "फ़ॉरेस्ट"
+  },
+  "themeNameViolet": {
+    "message": "वायलेट"
+  },
+  "themeNameMidnight": {
+    "message": "मिडनाइट"
+  },
+  "themeNameRose": {
+    "message": "रोज़"
+  },
+  "themeNameCustom": {
+    "message": "कस्टम"
+  },
+  "messageUpdateNotificationsEnabled": {
+    "message": "नया क्या है अपडेट सूचनाएँ सक्षम की गईं"
+  },
+  "messageUpdateNotificationsDisabled": {
+    "message": "नया क्या है अपडेट सूचनाएँ अक्षम की गईं"
+  },
+  "statusComingSoon": {
+    "message": "जल्द आ रहा है"
+  },
+  "descriptionPushNotificationsPlanned": {
+    "message": "ब्राउज़र पुश अलर्ट भविष्य के अपडेट में जोड़े जाएंगे।"
   }
 }

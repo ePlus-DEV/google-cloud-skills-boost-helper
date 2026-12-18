@@ -1003,5 +1003,65 @@
   },
   "arcadeCodeViewMonthlyLabs": {
     "message": "عرض مختبرات هذا الشهر"
+  },
+  "changelogPageTitle": {
+    "message": "ما الجديد - Google Cloud Skills Boost Helper"
+  },
+  "descriptionEnableEplusSearch": {
+    "message": "تضمين بحث ePlus ضمن خيارات البحث السريع."
+  },
+  "totalPoints": {
+    "message": "إجمالي النقاط"
+  },
+  "totalLabel": {
+    "message": "الإجمالي:"
+  },
+  "themeModalTitle": {
+    "message": "اختر السمة"
+  },
+  "themeModalSubtitle": {
+    "message": "يتم الحفظ تلقائياً"
+  },
+  "themeCustomPaletteTitle": {
+    "message": "لوحة ألوان مخصصة"
+  },
+  "themeNameDark": {
+    "message": "داكن"
+  },
+  "themeNameLight": {
+    "message": "فاتح"
+  },
+  "themeNameOcean": {
+    "message": "المحيط"
+  },
+  "themeNameSunset": {
+    "message": "الغروب"
+  },
+  "themeNameForest": {
+    "message": "الغابة"
+  },
+  "themeNameViolet": {
+    "message": "بنفسجي"
+  },
+  "themeNameMidnight": {
+    "message": "منتصف الليل"
+  },
+  "themeNameRose": {
+    "message": "وردي"
+  },
+  "themeNameCustom": {
+    "message": "مخصص"
+  },
+  "messageUpdateNotificationsEnabled": {
+    "message": "تم تفعيل إشعارات تحديثات «ما الجديد»"
+  },
+  "messageUpdateNotificationsDisabled": {
+    "message": "تم تعطيل إشعارات تحديثات «ما الجديد»"
+  },
+  "statusComingSoon": {
+    "message": "قريباً"
+  },
+  "descriptionPushNotificationsPlanned": {
+    "message": "من المخطط دعم تنبيهات المتصفح الفورية في تحديث قادم."
   }
 }

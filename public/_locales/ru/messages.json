@@ -1003,5 +1003,65 @@
   },
   "arcadeCodeViewMonthlyLabs": {
     "message": "Посмотреть лабы месяца"
+  },
+  "changelogPageTitle": {
+    "message": "Что нового — Google Cloud Skills Boost Helper"
+  },
+  "descriptionEnableEplusSearch": {
+    "message": "Включить поиск ePlus в варианты быстрого поиска."
+  },
+  "totalPoints": {
+    "message": "Всего очков"
+  },
+  "totalLabel": {
+    "message": "Итого:"
+  },
+  "themeModalTitle": {
+    "message": "Выбрать тему"
+  },
+  "themeModalSubtitle": {
+    "message": "Сохраняется автоматически"
+  },
+  "themeCustomPaletteTitle": {
+    "message": "Своя палитра"
+  },
+  "themeNameDark": {
+    "message": "Тёмная"
+  },
+  "themeNameLight": {
+    "message": "Светлая"
+  },
+  "themeNameOcean": {
+    "message": "Океан"
+  },
+  "themeNameSunset": {
+    "message": "Закат"
+  },
+  "themeNameForest": {
+    "message": "Лес"
+  },
+  "themeNameViolet": {
+    "message": "Фиолетовая"
+  },
+  "themeNameMidnight": {
+    "message": "Полночь"
+  },
+  "themeNameRose": {
+    "message": "Розовая"
+  },
+  "themeNameCustom": {
+    "message": "Своя"
+  },
+  "messageUpdateNotificationsEnabled": {
+    "message": "Уведомления об обновлениях «Что нового» включены"
+  },
+  "messageUpdateNotificationsDisabled": {
+    "message": "Уведомления об обновлениях «Что нового» отключены"
+  },
+  "statusComingSoon": {
+    "message": "Скоро"
+  },
+  "descriptionPushNotificationsPlanned": {
+    "message": "Push-уведомления в браузере запланированы для будущего обновления."
   }
 }

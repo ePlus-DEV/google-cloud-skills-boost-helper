@@ -1003,5 +1003,65 @@
   },
   "arcadeCodeViewMonthlyLabs": {
     "message": "Monatliche Labs ansehen"
+  },
+  "changelogPageTitle": {
+    "message": "Was ist neu - Google Cloud Skills Boost Helper"
+  },
+  "descriptionEnableEplusSearch": {
+    "message": "ePlus-Suche in den Schnellsuche-Optionen anzeigen."
+  },
+  "totalPoints": {
+    "message": "Gesamtpunkte"
+  },
+  "totalLabel": {
+    "message": "Gesamt:"
+  },
+  "themeModalTitle": {
+    "message": "Design wählen"
+  },
+  "themeModalSubtitle": {
+    "message": "Automatisch gespeichert"
+  },
+  "themeCustomPaletteTitle": {
+    "message": "Eigene Palette"
+  },
+  "themeNameDark": {
+    "message": "Dunkel"
+  },
+  "themeNameLight": {
+    "message": "Hell"
+  },
+  "themeNameOcean": {
+    "message": "Ozean"
+  },
+  "themeNameSunset": {
+    "message": "Sonnenuntergang"
+  },
+  "themeNameForest": {
+    "message": "Wald"
+  },
+  "themeNameViolet": {
+    "message": "Violett"
+  },
+  "themeNameMidnight": {
+    "message": "Mitternacht"
+  },
+  "themeNameRose": {
+    "message": "Rosé"
+  },
+  "themeNameCustom": {
+    "message": "Benutzerdefiniert"
+  },
+  "messageUpdateNotificationsEnabled": {
+    "message": "Update-Benachrichtigungen für „Was ist neu“ aktiviert"
+  },
+  "messageUpdateNotificationsDisabled": {
+    "message": "Update-Benachrichtigungen für „Was ist neu“ deaktiviert"
+  },
+  "statusComingSoon": {
+    "message": "Demnächst"
+  },
+  "descriptionPushNotificationsPlanned": {
+    "message": "Browser-Push-Benachrichtigungen sind für ein zukünftiges Update geplant."
   }
 }
