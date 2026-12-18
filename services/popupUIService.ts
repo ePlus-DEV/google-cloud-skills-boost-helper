@@ -1,4 +1,5 @@
 import type { ArcadeData, Milestone, UIUpdateData } from "../types";
+import { LEGACY_ARCADE_DEADLINE } from "../utils/arcadeSeason";
 import {
   FACILITATOR_MILESTONE_REQUIREMENTS as SHARED_FACI_REQUIREMENTS,
   FACILITATOR_MILESTONE_POINTS as SHARED_FACI_POINTS,
@@ -1535,11 +1536,11 @@ Details:
       import.meta.env.WXT_COUNTDOWN_DEADLINE_FACILITATOR ||
       `${currentYear}-12-31T23:59:59+05:30`;
 
-    /** Return the Arcade deadline configured for this calendar year. */
+    /** Return the configured Arcade deadline or the last known season cutoff. */
     const getArcadeDefaultDeadline = (): string => {
       const envDeadline = import.meta.env.WXT_COUNTDOWN_DEADLINE_ARCADE;
       if (envDeadline) return envDeadline;
-      return `${new Date().getFullYear()}-12-31T23:59:59+00:00`;
+      return LEGACY_ARCADE_DEADLINE;
     };
 
     /** Pick the fallback deadline from the countdown's program and remote key. */
@@ -1730,9 +1731,17 @@ Details:
       const program = el.dataset.program;
       clearIntervalById(id);
 
-      const rcKey = el.dataset.countdownKey || "countdown_deadline_facilitator";
+      const isArcade = program?.toLowerCase() === "arcade";
+      const rcKey =
+        el.dataset.countdownKey ||
+        (isArcade
+          ? "countdown_deadline_arcade"
+          : "countdown_deadline_facilitator");
       const rcToggleKey =
-        el.dataset.countdownToggleKey || "countdown_enabled_facilitator";
+        el.dataset.countdownToggleKey ||
+        (isArcade
+          ? "countdown_enabled_arcade"
+          : "countdown_enabled_facilitator");
       const fallbackDeadline = getProgramDefaultDeadline(program, rcKey);
       let deadlineDate = new Date(fallbackDeadline);
 

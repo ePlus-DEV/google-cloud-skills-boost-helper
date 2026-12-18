@@ -29,6 +29,7 @@ import {
   DEFAULT_BONUS_MILESTONE_POINTS,
   getBonusMilestoneAvailablePoints,
   getBonusMilestoneControlState,
+  getBonusMilestoneRequestContext,
   isBonusMilestoneCompleted,
   setActiveBonusMilestoneCompleted,
 } from "../../services/bonusMilestoneService";
@@ -202,5 +203,28 @@ describe("Bonus Milestone season safety", () => {
     await setActiveBonusMilestoneCompleted(true);
     expect(await isBonusMilestoneCompleted(PROFILE_URL)).toBe(false);
     expect(mocks.setItem).not.toHaveBeenCalled();
+  });
+});
+
+describe("Bonus Milestone signed request context", () => {
+  it("keeps a confirmed 2026 claim scoped even if the Hub default changes", async () => {
+    const account = makeAccount(
+      makeArcadeData({
+        startsAt: "2026-07-13",
+        endsAt: "2026-09-14",
+      }),
+    );
+    useAccount(account);
+    await setActiveBonusMilestoneCompleted(true);
+    expect(await getBonusMilestoneRequestContext(PROFILE_URL)).toEqual({
+      bonusMilestoneCompleted: true,
+      bonusMilestoneSeasonId: "2026",
+      bonusMilestonePeriod: "2026-07-13::2026-09-14",
+    });
+    expect(
+      await getBonusMilestoneRequestContext(PROFILE_URL, "2027-s1"),
+    ).toEqual({
+      bonusMilestoneCompleted: false,
+    });
   });
 });

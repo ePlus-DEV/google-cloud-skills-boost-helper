@@ -60,7 +60,7 @@ Current behavior:
 - Canonicalizes supported legacy/current profile hosts.
 - Extracts the public profile ID.
 - Calls the configured **Arcade API v3** endpoint.
-- Builds the v3 request payload before signing.
+- Builds the v3 request payload before signing. The service accepts an optional pinned season ID, rejects mismatched responses, and reads additive Hub season metadata; the existing popup still uses the default mode.
 - Adds request-signature headers when the signing configuration is available.
 - Preserves successful API data even if non-critical post-processing fails.
 - Stores a `lastUpdated` timestamp with the snapshot.
@@ -136,7 +136,7 @@ Current behavior:
 - Avoids double counting when the API says the bonus is already included.
 - The claim chip is status-only: it triggers a signed API refresh and never adjusts the headline DOM total itself.
 - API point snapshots remain unmodified in extension storage; derived totals are only for presentation and toolbar badges.
-- Persists confirmation using a profile/period-scoped storage key.
+- Persists confirmation using a profile/period-scoped storage key (future API season IDs also form part of the key). The signed request binds a positive self-report to both its season ID and exact Facilitator window.
 - Supports undo.
 - Ignores stale confirmation for periods where the bonus is unavailable.
 
@@ -228,7 +228,7 @@ Behavior:
 
 - Remote values can update without publishing a new extension version.
 - Development can use local/default values.
-- Production gracefully falls back to configured defaults if Firebase is unavailable.
+- Production gracefully falls back to configured defaults if Firebase is unavailable. The Arcade fallback is the known 2026 cutoff (December 25, 23:59:59 GMT+5:30), not an invented future season. Facilitator settings remain independent. Explicit Arcade environment/Remote Config deadlines still override this fallback.
 - Fetches are memoized/throttled to avoid unnecessary Remote Config traffic.
 
 ---
@@ -593,7 +593,7 @@ explicit user confirmation
         ↓
 persist local self-reported state
         ↓
-next Arcade v3 request includes completion flag
+next Arcade v3 request includes scoped completion context
 ```
 
 ---

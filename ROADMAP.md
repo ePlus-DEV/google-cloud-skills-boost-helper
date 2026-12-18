@@ -78,9 +78,10 @@ The extension must not hardcode future Arcade seasons or session dates.
 
 ### 3. Period-aware API and cache
 
-- [ ] Add optional `period` to the Arcade API v3 request.
+- [x] Service accepts optional `season` in Arcade v3 requests and rejects mismatched pinned results.
+- [ ] Wire the service parameter to the popup period selector.
 - [ ] Keep existing v3 requests valid when `period` is omitted.
-- [ ] Ensure HMAC signing remains correct when the new field is present.
+- [ ] Validate HMAC parity and cross-repo contract in CI with the new `season` and scoped Bonus Milestone fields.
 - [ ] Make local Arcade cache/snapshots period-aware.
 - [ ] Prevent data from one period from overwriting or appearing as another period.
 

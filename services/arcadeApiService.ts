@@ -8,7 +8,8 @@ import {
 } from "./facilitatorService";
 import { canonicalizeProfileUrl, extractProfileId } from "../utils/profileUrl";
 import { buildArcadeSignatureHeaders } from "../utils/arcadeRequestSignature";
-import { isBonusMilestoneCompleted } from "./bonusMilestoneService";
+import { getBonusMilestoneRequestContext } from "./bonusMilestoneService";
+import { matchesRequestedArcadeSeason } from "../utils/arcadeSeason";
 
 const FACILITATOR_BONUS_LABEL_KEYS: Record<string, string> = {
   1: "milestone1Bonus",
@@ -360,20 +361,33 @@ initializeFacilitatorRuleLabelSync();
 
 /** Service to handle signed Arcade v3 API operations. */
 const ArcadeApiService = {
-  /** Fetch Arcade data exclusively through the signed v3 contract. */
-  async fetchArcadeData(url: string): Promise<ArcadeData | null> {
+  /**
+   * Fetch Arcade data exclusively through the signed v3 contract.
+   * @param url - Public profile URL.
+   * @param requestedSeason - Optional pinned season; omit to follow Hub defaults.
+   * @returns The matching score response, or null if the request fails.
+   */
+  async fetchArcadeData(
+    url: string,
+    requestedSeason?: string,
+  ): Promise<ArcadeData | null> {
     const endpoint = getArcadeEndpoint();
     if (!endpoint) return null;
 
     const canonical = canonicalizeProfileUrl(url) || url;
     const profileId = extractProfileId(url);
-    const bonusMilestoneCompleted = await isBonusMilestoneCompleted(canonical);
+    const normalizedSeason =
+      typeof requestedSeason === "string"
+        ? requestedSeason.trim() || undefined
+        : undefined;
+    const facilitator = normalizedSeason
+      ? await getBonusMilestoneRequestContext(canonical, normalizedSeason)
+      : await getBonusMilestoneRequestContext(canonical);
     const payload = {
       url: canonical,
       profileId,
-      facilitator: {
-        bonusMilestoneCompleted,
-      },
+      ...(normalizedSeason ? { season: normalizedSeason } : {}),
+      facilitator,
     };
 
     let response;
@@ -410,6 +424,8 @@ const ArcadeApiService = {
       ...(response.data as ArcadeData),
       lastUpdated: new Date().toISOString(),
     };
+
+    if (!matchesRequestedArcadeSeason(data, normalizedSeason)) return null;
 
     try {
       if (!syncFacilitatorRulesFromApi(data.facilitator)) {
