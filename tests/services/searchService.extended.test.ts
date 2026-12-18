@@ -267,3 +267,69 @@ describe("SearchService.createCombinedQuery - extended", () => {
     expect(result).toBe("");
   });
 });
+
+describe("SearchService solution matching enhancements", () => {
+  beforeEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("matches ARC course identifiers and falls back to slug/url IDs", () => {
+    const posts = [
+      {
+        id: "1",
+        title: "Arcade Networking Challenge",
+        slug: "arcade-networking-challenge-arc123",
+        url: "https://eplus.dev/arcade-networking-challenge-arc123",
+        datePublished: "",
+      },
+    ];
+
+    const matched = SearchService.findBestMatchUrl(
+      posts,
+      "Networking Challenge - ARC123",
+    );
+    expect(matched).toContain("arcade-networking-challenge-arc123");
+  });
+
+  it("prioritizes course ID inside ql-lab-header over earlier body text IDs", () => {
+    const strayNote = document.createElement("p");
+    strayNote.textContent = "Prerequisite lab: GSP100";
+    const labHeader = document.createElement("ql-lab-header");
+    const headerShadow = labHeader.attachShadow({ mode: "open" });
+    const idChip = document.createElement("span");
+    idChip.textContent = "ID: ARC204";
+    headerShadow.appendChild(idChip);
+
+    document.body.appendChild(strayNote);
+    document.body.appendChild(labHeader);
+
+    expect(SearchService.getGspId()).toBe("ARC204");
+  });
+
+  it("omits noisy outline task titles from createSolutionMatchQuery when labTitle is known", () => {
+    document.body.innerHTML = `
+      <h1 class="ql-title-large">Deploy Cloud Run Service</h1>
+      <ul>
+        <li class="lab-content__outline js-lab-content-outline">
+          Task 1: Create Cloud Storage Bucket and Configure IAM Policies
+        </li>
+      </ul>
+    `;
+
+    const query = SearchService.createSolutionMatchQuery();
+    expect(query).toBe("Deploy Cloud Run Service");
+
+    const posts = [
+      {
+        id: "2",
+        title: "Deploy Cloud Run Service (Solution)",
+        slug: "deploy-cloud-run-service",
+        url: "https://eplus.dev/deploy-cloud-run-service",
+        datePublished: "",
+      },
+    ];
+    expect(SearchService.findBestMatchUrl(posts, query)).toContain(
+      "deploy-cloud-run-service",
+    );
+  });
+});

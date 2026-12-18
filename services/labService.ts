@@ -96,8 +96,9 @@ const LabService = {
       return;
     }
 
-    // Extract search parameters, preferring the combined title + GSP query so
-    // non-"Overview" outline headings do not hide the real lab title.
+    // Prefer the clean title + course ID query for solution matching so
+    // non-"Overview" outline task names do not dilute title similarity scores.
+    const solutionQuery = SearchService.createSolutionMatchQuery();
     const queryText = SearchService.extractQueryText();
     const combinedQueryText = SearchService.createCombinedQuery();
     if (import.meta.env.DEV) {
@@ -105,7 +106,7 @@ const LabService = {
       console.info("[LabService] Combined query text:", combinedQueryText);
     }
 
-    const searchQuery = combinedQueryText || queryText;
+    const searchQuery = solutionQuery || combinedQueryText || queryText;
     if (!searchQuery) {
       if (import.meta.env.DEV) {
         console.info("[LabService] No query text found, exiting");

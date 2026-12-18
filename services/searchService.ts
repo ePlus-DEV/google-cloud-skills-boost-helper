@@ -40,7 +40,7 @@ class SearchService {
     /\b(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\s+(\d{4})\b/i;
   private static readonly MONTH_YEAR_ID_PATTERN = /^[a-z]+\d{4}$/;
   private static readonly ALPHANUMERIC_PATTERN = /^[a-zA-Z0-9]+$/;
-  private static readonly COURSE_ID_PATTERN = /\bGSP\d+\b/i;
+  private static readonly COURSE_ID_PATTERN = /\b(?:GSP|ARC)\d+\b/i;
 
   // Common words to filter out (cached as Set)
   private static readonly COMMON_WORDS = new Set([
@@ -77,11 +77,32 @@ class SearchService {
   ]);
 
   /**
-   * Extract course ID from title (e.g., GSP016)
+   * Extract a lab identifier (`GSP` or `ARC`) from raw text.
+   *
+   * @param text - Title, slug, URL, or DOM text fragment.
+   * @returns Uppercase identifier (e.g. `GSP016` or `ARC120`), or null.
    */
   private static extractCourseId(text: string): string | null {
     const match = text.match(this.COURSE_ID_PATTERN);
     return match ? match[0].toUpperCase() : null;
+  }
+
+  /**
+   * Extract a lab identifier from a candidate post's title, slug, or URL.
+   *
+   * @param post - Candidate blog post entry.
+   * @returns Uppercase lab identifier if present in title, slug, or URL; otherwise null.
+   */
+  private static extractPostCourseId(post: {
+    title: string;
+    slug?: string;
+    url?: string;
+  }): string | null {
+    return (
+      this.extractCourseId(post.title) ||
+      (post.slug ? this.extractCourseId(post.slug) : null) ||
+      (post.url ? this.extractCourseId(post.url) : null)
+    );
   }
 
   /**
@@ -330,10 +351,10 @@ class SearchService {
       );
     }
 
-    // If query contains a course ID, prefer searching only among posts with that ID first
+    // If query contains a course ID, prefer searching only among posts matching that ID in title, slug, or URL
     if (queryCourseId) {
       const postsWithCourse = posts.filter(
-        (post) => this.extractCourseId(post.title) === queryCourseId,
+        (post) => this.extractPostCourseId(post) === queryCourseId,
       );
 
       if (postsWithCourse.length > 0) {
@@ -489,12 +510,12 @@ class SearchService {
    * @param queryCourseId Course ID extracted from the query, or null
    */
   private static sortResultsByCourseId(
-    results: Array<{ item: { title: string } }>,
+    results: Array<{ item: { title: string; slug?: string; url?: string } }>,
     queryCourseId: string | null,
   ) {
     results.sort((a, b) => {
-      const aCourseId = this.extractCourseId(a.item.title);
-      const bCourseId = this.extractCourseId(b.item.title);
+      const aCourseId = this.extractPostCourseId(a.item);
+      const bCourseId = this.extractPostCourseId(b.item);
 
       if (queryCourseId) {
         const aMatches = aCourseId === queryCourseId ? 1 : 0;
@@ -515,13 +536,13 @@ class SearchService {
    * @param queryCourseId Optional course ID extracted from the query
    */
   private static filterValidResults(
-    results: Array<{ item: { title: string; url?: string } }>,
+    results: Array<{ item: { title: string; slug?: string; url?: string } }>,
     normalizedQuery: string,
     queryCourseId: string | null,
   ) {
     return results.filter((result) => {
       const title = result.item.title;
-      const postCourseId = this.extractCourseId(title);
+      const postCourseId = this.extractPostCourseId(result.item);
 
       if (queryCourseId && postCourseId && queryCourseId === postCourseId) {
         if (import.meta.env.DEV) {
@@ -586,7 +607,7 @@ class SearchService {
    * @returns A URL string with timestamp or null when no exact course ID match exists.
    */
   private static getFallbackUrl(
-    posts: Array<{ title: string; url: string }>,
+    posts: Array<{ title: string; slug?: string; url: string }>,
     queryCourseId: string | null,
   ): string | null {
     if (import.meta.env.DEV) {
@@ -604,7 +625,7 @@ class SearchService {
       const courseIdMatch = posts.find(
         (post) =>
           typeof post.title === "string" &&
-          this.extractCourseId(post.title) === queryCourseId,
+          this.extractPostCourseId(post) === queryCourseId,
       );
       if (courseIdMatch?.url) {
         if (import.meta.env.DEV) {
@@ -775,14 +796,48 @@ class SearchService {
   }
 
   /**
-   * Get GSP ID from page (e.g., GSP344, GSP1164)
+   * Extract the lab course ID (`GSP\d+` or `ARC\d+`), prioritizing header chips
+   * and the page URL before falling back to step headings and full body text.
+   *
+   * @returns Uppercase lab ID, or empty string when unavailable.
    */
   static getGspId(): string {
-    // Attempt 1: Check h2 element
-    const h2Element = document.querySelector("h2");
+    // Attempt 1: Check nested header shadow DOM (`ql-lab-header` / `ql-header`)
+    const headerElement =
+      this.querySelectorDeep("ql-lab-header") ||
+      document.querySelector("ql-lab-header");
+    if (headerElement) {
+      const headerTexts = [headerElement.textContent || ""];
+      if (headerElement.shadowRoot) {
+        headerTexts.push(headerElement.shadowRoot.textContent || "");
+        for (const nestedRoot of this.collectOpenShadowRoots(
+          headerElement.shadowRoot,
+        )) {
+          headerTexts.push(nestedRoot.textContent || "");
+        }
+      }
+      const headerMatch = headerTexts.join(" ").match(this.COURSE_ID_PATTERN);
+      if (headerMatch) {
+        return headerMatch[0].toUpperCase();
+      }
+    }
+
+    // Attempt 2: Check URL for GSP/ARC ID pattern
+    const urlMatch = window.location.href.match(this.COURSE_ID_PATTERN);
+    if (urlMatch) {
+      const gspId = urlMatch[0].toUpperCase();
+      if (import.meta.env.MODE === "development") {
+        console.info("[LabService] ✓ Extracted GSP ID from URL:", gspId);
+      }
+      return gspId;
+    }
+
+    // Attempt 3: Check primary step heading (`h2#step1` or first `h2`)
+    const h2Element =
+      document.querySelector("h2#step1") || document.querySelector("h2");
     if (h2Element) {
       const text = h2Element.textContent?.trim() || "";
-      const match = text.match(/GSP\d+/i);
+      const match = text.match(this.COURSE_ID_PATTERN);
       if (match) {
         const gspId = match[0].toUpperCase();
         if (import.meta.env.MODE === "development") {
@@ -792,19 +847,9 @@ class SearchService {
       }
     }
 
-    // Attempt 2: Check URL for GSP ID pattern
-    const urlMatch = window.location.href.match(/GSP\d+/i);
-    if (urlMatch) {
-      const gspId = urlMatch[0].toUpperCase();
-      if (import.meta.env.MODE === "development") {
-        console.info("[LabService] ✓ Extracted GSP ID from URL:", gspId);
-      }
-      return gspId;
-    }
-
-    // Attempt 3: Broad search through visible page text (including shadow DOM)
+    // Attempt 4: Broad search through visible page text (including shadow DOM)
     const allText = this.getPageText();
-    const pageMatch = allText.match(/GSP\d+/i);
+    const pageMatch = allText.match(this.COURSE_ID_PATTERN);
     if (pageMatch) {
       const gspId = pageMatch[0].toUpperCase();
       if (import.meta.env.MODE === "development") {
@@ -834,6 +879,21 @@ class SearchService {
     }
 
     return texts.join(" ");
+  }
+
+  /**
+   * Build a clean search query specifically for matching solution article titles
+   * without appending outline task headings when the primary lab title is known.
+   *
+   * @returns Clean query combining lab title (or outline fallback) with course ID.
+   */
+  static createSolutionMatchQuery(): string {
+    const labTitle = this.getLabTitle();
+    const courseId = this.getGspId();
+    const queryText = this.extractQueryText();
+    const primaryTitle =
+      labTitle || (queryText && queryText !== "Overview" ? queryText : "");
+    return [primaryTitle, courseId].filter(Boolean).join(" - ").trim();
   }
 
   /**

@@ -174,5 +174,45 @@ describe("LabService", () => {
         credentialContainer.querySelectorAll(".eplus-drawer-solution"),
       ).toHaveLength(0);
     });
+
+    it("uses clean title plus course ID via createSolutionMatchQuery when outline starts with a task", async () => {
+      assignBrowserLocation("https://www.skills.google/focuses/9911");
+      document.body.innerHTML = `
+        <h1 class="ql-title-large">Deploy Cloud Run Service</h1>
+        <ul>
+          <li class="lab-content__outline js-lab-content-outline">
+            Task 1: Configure IAM and Service Accounts
+          </li>
+        </ul>
+        <h2 id="step1">Task 1</h2>
+      `;
+
+      const fetchPostsSpy = vi
+        .spyOn(ApiClient, "fetchPostsOfPublication")
+        .mockImplementation(() =>
+          Promise.resolve([
+            {
+              id: "post-cloud-run",
+              title: "Deploy Cloud Run Service (Solution)",
+              slug: "deploy-cloud-run-service",
+              url: "https://eplus.dev/deploy-cloud-run-service",
+              datePublished: "",
+            },
+          ]),
+        );
+
+      await LabService.processLabPage();
+
+      expect(fetchPostsSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          query: "Deploy Cloud Run Service",
+        }),
+      );
+      expect(
+        document
+          .querySelector(".eplus-lab-solution")
+          ?.querySelector("#lab-solution-btn"),
+      ).not.toBeNull();
+    });
   });
 });
