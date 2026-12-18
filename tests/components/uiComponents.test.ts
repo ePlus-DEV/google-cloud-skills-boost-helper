@@ -55,7 +55,10 @@ async function loadFreshUiComponentsModule(): Promise<{
  * @returns Matching typed element.
  * @throws Error when no element matches `selector`.
  */
-function requireElement<T extends Element>(root: ParentNode, selector: string): T {
+function requireElement<T extends Element>(
+  root: ParentNode,
+  selector: string,
+): T {
   const matched = root.querySelector<T>(selector);
   if (!matched) {
     throw new Error(`Expected element matching "${selector}"`);
@@ -104,7 +107,10 @@ describe("UIComponents", () => {
       element,
       "#configured-search-btn",
     );
-    const eplusButton = requireElement<HTMLElement>(element, "#eplus-search-btn");
+    const eplusButton = requireElement<HTMLElement>(
+      element,
+      "#eplus-search-btn",
+    );
     const youtubeButton = requireElement<HTMLElement>(
       element,
       "#youtube-search-btn",
