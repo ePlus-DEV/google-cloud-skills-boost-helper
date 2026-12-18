@@ -64,7 +64,7 @@ describe("LabService", () => {
   describe("processLabPage", () => {
     it("replaces loading state with fallback controls when API fetch rejects", async () => {
       assignBrowserLocation("https://skills.google/focuses/9876");
-      document.body.innerHTML = `<h2 id="step1">Overview</h2>`;
+      document.body.innerHTML = '<h2 id="step1">Overview</h2>';
 
       vi.spyOn(SearchService, "extractQueryText").mockReturnValue("Sample Lab");
       vi.spyOn(SearchService, "createCombinedQuery").mockReturnValue(

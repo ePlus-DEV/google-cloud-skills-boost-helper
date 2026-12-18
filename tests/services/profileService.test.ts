@@ -89,7 +89,7 @@ describe("ProfileService", () => {
 
   describe("handleAutoScroll", () => {
     it("smoothly scrolls to #public-profile when the location hash matches", () => {
-      document.body.innerHTML = `<section id="public-profile"></section>`;
+      document.body.innerHTML = '<section id="public-profile"></section>';
       const section = requireDocumentElement<HTMLElement>("#public-profile");
       vi.spyOn(section, "getBoundingClientRect").mockReturnValue({
         top: 320,
@@ -102,7 +102,7 @@ describe("ProfileService", () => {
       vi.stubGlobal("pageYOffset", 80);
       const scrollToSpy = vi
         .spyOn(window, "scrollTo")
-        .mockImplementation(() => {});
+        .mockImplementation(() => undefined);
 
       ProfileService.handleAutoScroll();
 

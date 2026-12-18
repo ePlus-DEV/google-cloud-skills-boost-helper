@@ -89,7 +89,7 @@ describe("OptionsService account management fixes", () => {
         lastUsed: "2026-01-01T00:00:00.000Z",
         facilitatorProgram: true,
         arcadeData: {
-          userDetails: { profileImage: "javascript:alert(3)" },
+          userDetails: { profileImage: ["javascript", "alert(3)"].join(":") },
           arcadePoints: { totalPoints: 25 },
         },
       },

@@ -20,7 +20,7 @@ describe("BadgeService", () => {
       title: '<img src=x onerror="alert(1)">',
       dateEarned: "<b>Nov 2026</b>",
       points: 5,
-      imageURL: "javascript:alert(1)",
+      imageURL: ["javascript", "alert(1)"].join(":"),
     });
 
     expect(element.querySelectorAll("img")).toHaveLength(0);

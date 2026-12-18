@@ -219,9 +219,7 @@ describe("UIComponents", () => {
       </div>
     `;
 
-    const writeTextSpy = vi
-      .fn()
-      .mockImplementation(() => Promise.resolve(undefined));
+    const writeTextSpy = vi.fn().mockImplementation(() => Promise.resolve());
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText: writeTextSpy },
       configurable: true,

@@ -25,7 +25,7 @@ const mockedDeps = vi.hoisted(() => ({
   renderBadges: vi.fn(),
   markdownInitialize: vi.fn(),
   markdownLoadAndRender: vi.fn(() => Promise.resolve()),
-  sendRuntimeMessage: vi.fn(() => Promise.resolve(undefined)),
+  sendRuntimeMessage: vi.fn(() => Promise.resolve()),
 }));
 
 vi.mock("../../services/arcadeApiService", () => ({
@@ -190,7 +190,9 @@ describe("PopupService refresh concurrency and initialization", () => {
     mockedDeps.getActiveAccount.mockResolvedValue(account);
     mockedDeps.getProfileUrl.mockResolvedValueOnce(account.profileUrl);
     mockedDeps.getArcadeData.mockResolvedValueOnce(account.arcadeData);
-    mockedDeps.markdownLoadAndRender.mockReturnValueOnce(new Promise(() => {}));
+    mockedDeps.markdownLoadAndRender.mockReturnValueOnce(
+      new Promise<void>((_resolve) => undefined),
+    );
 
     await PopupService.initialize();
 
