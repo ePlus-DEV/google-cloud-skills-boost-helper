@@ -6,6 +6,7 @@ import {
   getValue,
 } from "firebase/remote-config";
 import type { FirebaseConfig, RemoteConfigDefaults } from "../types/firebase";
+import { LEGACY_ARCADE_DEADLINE } from "../utils/arcadeSeason";
 
 /**
  * Service to handle Firebase Remote Config functionality
@@ -87,7 +88,7 @@ class FirebaseService {
   private static getDefaultValues(): RemoteConfigDefaults {
     const nextSeasonDeadline = FirebaseService.getNextSeasonDeadline();
     const defaultArcadeDeadline =
-      import.meta.env.WXT_COUNTDOWN_DEADLINE_ARCADE || nextSeasonDeadline;
+      import.meta.env.WXT_COUNTDOWN_DEADLINE_ARCADE || LEGACY_ARCADE_DEADLINE;
     const defaultFacilitatorDeadline =
       import.meta.env.WXT_COUNTDOWN_DEADLINE_FACILITATOR || nextSeasonDeadline;
     const envArcadeMilestones = import.meta.env.WXT_ARCADE_MILESTONES;

@@ -1,5 +1,8 @@
 import type { ArcadeData } from "../types";
 
+/** Known Arcade 2026 cutoff; never fabricate a future deadline from the year. */
+export const LEGACY_ARCADE_DEADLINE = "2026-12-25T23:59:59+05:00";
+
 export type BonusMilestoneRequestContext = {
   bonusMilestoneCompleted: boolean;
   bonusMilestoneSeasonId?: string;
