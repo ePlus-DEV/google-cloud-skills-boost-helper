@@ -228,7 +228,7 @@ Behavior:
 
 - Remote values can update without publishing a new extension version.
 - Development can use local/default values.
-- Production gracefully falls back to configured defaults if Firebase is unavailable. The Arcade fallback is the known 2026 cutoff (December 25, 23:59:59 GMT+5), not an invented future season. Facilitator settings remain independent. Explicit Arcade environment/Remote Config deadlines still override this fallback.
+- Production gracefully falls back to configured defaults if Firebase is unavailable. The Arcade fallback is the known 2026 cutoff (December 25, 23:59:59 GMT+5:30), not an invented future season. Facilitator settings remain independent. Explicit Arcade environment/Remote Config deadlines still override this fallback.
 - Fetches are memoized/throttled to avoid unnecessary Remote Config traffic.
 
 ---

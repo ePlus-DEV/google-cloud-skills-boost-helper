@@ -78,18 +78,18 @@ describe("PopupUIService countdown", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("keeps the known GMT+5 cutoff without inventing a new season", async () => {
+  it("keeps the known GMT+5:30 cutoff without inventing a new season", async () => {
     vi.stubEnv("WXT_COUNTDOWN_DEADLINE_ARCADE", "");
     try {
       document.body.innerHTML =
         '<div class="countdown-instance" data-program="arcade"><span class="countdown-days"></span></div>';
-      vi.setSystemTime(new Date("2026-12-25T19:00:00Z"));
+      vi.setSystemTime(new Date("2026-12-25T18:30:00Z"));
 
       await PopupUIService.startFacilitatorCountdown();
 
       expect(remoteConfig.getStringParam).toHaveBeenCalledWith(
         "countdown_deadline_arcade",
-        "2026-12-25T23:59:59+05:00",
+        "2026-12-25T23:59:59+05:30",
       );
       expect(document.body.textContent).toContain("arcadeDeadlinePassed");
     } finally {
