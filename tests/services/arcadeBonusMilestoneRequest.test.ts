@@ -44,7 +44,6 @@ describe("Arcade v3 Bonus Milestone request", () => {
 
     expect(bonusMocks.getBonusMilestoneRequestContext).toHaveBeenCalledWith(
       PROFILE_URL,
-      undefined,
     );
     expect(axios.post).toHaveBeenCalledWith(
       "https://private-api.example.test/api/v3/arcade",
@@ -82,6 +81,28 @@ describe("Arcade v3 Bonus Milestone request", () => {
       expect.objectContaining({ season: "2027-s1" }),
       expect.any(Object),
     );
+  });
+
+  it("ignores blank requestedSeason strings instead of pinning whitespace", async () => {
+    bonusMocks.getBonusMilestoneRequestContext.mockResolvedValue({
+      bonusMilestoneCompleted: false,
+    });
+
+    const result = await ArcadeApiService.fetchArcadeData(PROFILE_URL, "   ");
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        lastUpdated: expect.any(String),
+      }),
+    );
+    expect(bonusMocks.getBonusMilestoneRequestContext).toHaveBeenCalledWith(
+      PROFILE_URL,
+    );
+    const postedBody = vi.mocked(axios.post).mock.calls[0]?.[1] as Record<
+      string,
+      unknown
+    >;
+    expect(postedBody).not.toHaveProperty("season");
   });
 
   it("submits false when the current season has no claimable bonus", async () => {

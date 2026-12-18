@@ -37,15 +37,17 @@ export function buildBonusMilestoneRequestContext(
   requestedSeason?: string,
 ): BonusMilestoneRequestContext {
   const period = getFacilitatorPeriod(arcadeData);
+  const rawSeasonId = String(arcadeData?.season?.id ?? "").trim();
   const seasonId =
-    arcadeData?.season?.id ||
-    (period === LEGACY_FACILITATOR_PERIOD ? "2026" : undefined);
+    rawSeasonId || (period === LEGACY_FACILITATOR_PERIOD ? "2026" : undefined);
+  const normalizedRequested =
+    typeof requestedSeason === "string" ? requestedSeason.trim() : "";
 
   if (
     !completed ||
     !period ||
     !seasonId ||
-    (requestedSeason && requestedSeason !== seasonId)
+    (normalizedRequested && normalizedRequested !== seasonId)
   ) {
     return { bonusMilestoneCompleted: false };
   }
@@ -67,9 +69,12 @@ export function matchesRequestedArcadeSeason(
   arcadeData: ArcadeData,
   requestedSeason?: string,
 ): boolean {
-  if (!requestedSeason) return true;
+  const normalizedRequested =
+    typeof requestedSeason === "string" ? requestedSeason.trim() : "";
+  if (!normalizedRequested) return true;
+  const responseSeasonId = String(arcadeData.season?.id ?? "").trim();
   return (
-    arcadeData.season?.id === requestedSeason ||
-    (!arcadeData.season && requestedSeason === "2026")
+    responseSeasonId === normalizedRequested ||
+    (!responseSeasonId && normalizedRequested === "2026")
   );
 }

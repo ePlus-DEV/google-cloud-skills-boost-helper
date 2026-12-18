@@ -87,6 +87,9 @@ describe("buildArcadeSignatureHeaders", () => {
     expect(payload.extensionVersion).toBe("1.3.1");
     expect(payload.facilitator).toEqual({ bonusMilestoneCompleted: false });
     expect(payload.facilitator).not.toHaveProperty("participating");
+    expect(getBonusMilestoneRequestContextMock).toHaveBeenCalledWith(
+      "https://www.skills.google/public_profiles/abc123",
+    );
     expect(headers).toEqual(
       expect.objectContaining({
         "X-Arcade-Key": "release-client-key",

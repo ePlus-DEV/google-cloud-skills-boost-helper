@@ -69,5 +69,10 @@ describe("Arcade season request safety", () => {
     expect(matchesRequestedArcadeSeason(legacy, "2027-s1")).toBe(false);
     expect(matchesRequestedArcadeSeason(legacy, "2026")).toBe(true);
     expect(matchesRequestedArcadeSeason(future)).toBe(true);
+    expect(matchesRequestedArcadeSeason(future, "   ")).toBe(true);
+    expect(matchesRequestedArcadeSeason({ season: {} as never }, "2026")).toBe(
+      true,
+    );
+    expect(matchesRequestedArcadeSeason(future, " 2027-s1 ")).toBe(true);
   });
 });

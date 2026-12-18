@@ -106,11 +106,14 @@ export async function buildArcadeSignatureHeaders(
   if (body && typeof body === "object" && !Array.isArray(body)) {
     const record = body as Record<string, unknown>;
     const profileUrl = typeof record.url === "string" ? record.url : "";
+    const requestedSeason =
+      typeof record.season === "string"
+        ? record.season.trim() || undefined
+        : undefined;
     if (profileUrl && !record.facilitator) {
-      record.facilitator = await getBonusMilestoneRequestContext(
-        profileUrl,
-        typeof record.season === "string" ? record.season : undefined,
-      );
+      record.facilitator = requestedSeason
+        ? await getBonusMilestoneRequestContext(profileUrl, requestedSeason)
+        : await getBonusMilestoneRequestContext(profileUrl);
     }
     record.extensionVersion = extensionVersion;
   }

@@ -48,7 +48,7 @@ function sameProfile(left: string, right: string): boolean {
 function periodIdentity(arcadeData?: ArcadeData | null): string | null {
   const period = getFacilitatorPeriod(arcadeData);
   if (!period) return null;
-  const seasonId = arcadeData?.season?.id;
+  const seasonId = String(arcadeData?.season?.id ?? "").trim();
   return seasonId && seasonId !== "2026" ? `${seasonId}::${period}` : period;
 }
 

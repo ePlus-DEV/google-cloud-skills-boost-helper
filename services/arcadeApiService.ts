@@ -376,14 +376,17 @@ const ArcadeApiService = {
 
     const canonical = canonicalizeProfileUrl(url) || url;
     const profileId = extractProfileId(url);
-    const facilitator = await getBonusMilestoneRequestContext(
-      canonical,
-      requestedSeason,
-    );
+    const normalizedSeason =
+      typeof requestedSeason === "string"
+        ? requestedSeason.trim() || undefined
+        : undefined;
+    const facilitator = normalizedSeason
+      ? await getBonusMilestoneRequestContext(canonical, normalizedSeason)
+      : await getBonusMilestoneRequestContext(canonical);
     const payload = {
       url: canonical,
       profileId,
-      ...(requestedSeason ? { season: requestedSeason } : {}),
+      ...(normalizedSeason ? { season: normalizedSeason } : {}),
       facilitator,
     };
 
@@ -422,7 +425,7 @@ const ArcadeApiService = {
       lastUpdated: new Date().toISOString(),
     };
 
-    if (!matchesRequestedArcadeSeason(data, requestedSeason)) return null;
+    if (!matchesRequestedArcadeSeason(data, normalizedSeason)) return null;
 
     try {
       if (!syncFacilitatorRulesFromApi(data.facilitator)) {
