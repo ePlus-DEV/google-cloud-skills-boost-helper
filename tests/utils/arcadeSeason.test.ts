@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { buildBonusMilestoneRequestContext, matchesRequestedArcadeSeason } from "../../utils/arcadeSeason";
+import {
+  buildBonusMilestoneRequestContext,
+  matchesRequestedArcadeSeason,
+} from "../../utils/arcadeSeason";
 import type { ArcadeData } from "../../types";
 
 const legacy: ArcadeData = {
@@ -7,10 +10,18 @@ const legacy: ArcadeData = {
 };
 const future: ArcadeData = {
   season: {
-    id: "2027-s1", name: "Fixture", startsAt: "2027-01-10", endsAt: "2027-06-20",
-    endsAtTimestamp: "2027-06-20T23:59:59+07:00", timezone: "Asia/Ho_Chi_Minh",
-    status: "active", earningOpen: true, queryEnabled: true, visible: true,
-    rulesetStatus: "stable", tiers: [],
+    id: "2027-s1",
+    name: "Fixture",
+    startsAt: "2027-01-10",
+    endsAt: "2027-06-20",
+    endsAtTimestamp: "2027-06-20T23:59:59+07:00",
+    timezone: "Asia/Ho_Chi_Minh",
+    status: "active",
+    earningOpen: true,
+    queryEnabled: true,
+    visible: true,
+    rulesetStatus: "stable",
+    tiers: [],
   },
   facilitator: { startsAt: "2027-01-10", endsAt: "2027-06-20" },
 };
@@ -42,7 +53,12 @@ describe("Arcade season request safety", () => {
     expect(buildBonusMilestoneRequestContext({}, true)).toEqual({
       bonusMilestoneCompleted: false,
     });
-    expect(buildBonusMilestoneRequestContext({ facilitator: future.facilitator }, true)).toEqual({
+    expect(
+      buildBonusMilestoneRequestContext(
+        { facilitator: future.facilitator },
+        true,
+      ),
+    ).toEqual({
       bonusMilestoneCompleted: false,
     });
   });

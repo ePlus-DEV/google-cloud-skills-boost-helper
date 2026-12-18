@@ -208,10 +208,12 @@ describe("Bonus Milestone season safety", () => {
 
 describe("Bonus Milestone signed request context", () => {
   it("keeps a confirmed 2026 claim scoped even if the Hub default changes", async () => {
-    const account = makeAccount(makeArcadeData({
-      startsAt: "2026-07-13",
-      endsAt: "2026-09-14",
-    }));
+    const account = makeAccount(
+      makeArcadeData({
+        startsAt: "2026-07-13",
+        endsAt: "2026-09-14",
+      }),
+    );
     useAccount(account);
     await setActiveBonusMilestoneCompleted(true);
     expect(await getBonusMilestoneRequestContext(PROFILE_URL)).toEqual({
@@ -219,7 +221,9 @@ describe("Bonus Milestone signed request context", () => {
       bonusMilestoneSeasonId: "2026",
       bonusMilestonePeriod: "2026-07-13::2026-09-14",
     });
-    expect(await getBonusMilestoneRequestContext(PROFILE_URL, "2027-s1")).toEqual({
+    expect(
+      await getBonusMilestoneRequestContext(PROFILE_URL, "2027-s1"),
+    ).toEqual({
       bonusMilestoneCompleted: false,
     });
   });

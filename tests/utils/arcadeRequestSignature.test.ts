@@ -13,7 +13,9 @@ import { buildArcadeSignatureHeaders } from "../../utils/arcadeRequestSignature"
 
 describe("buildArcadeSignatureHeaders", () => {
   beforeEach(() => {
-    getBonusMilestoneRequestContextMock.mockResolvedValue({ bonusMilestoneCompleted: false });
+    getBonusMilestoneRequestContextMock.mockResolvedValue({
+      bonusMilestoneCompleted: false,
+    });
     vi.stubGlobal("crypto", webcrypto as unknown as Crypto);
     vi.stubGlobal("browser", {
       runtime: {

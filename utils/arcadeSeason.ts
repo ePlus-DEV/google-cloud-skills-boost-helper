@@ -13,7 +13,9 @@ const LEGACY_FACILITATOR_PERIOD = "2026-07-13::2026-09-14";
  * @param arcadeData - Saved API response for the relevant profile.
  * @returns Date pair or null when the period is unknown.
  */
-export function getFacilitatorPeriod(arcadeData?: ArcadeData | null): string | null {
+export function getFacilitatorPeriod(
+  arcadeData?: ArcadeData | null,
+): string | null {
   const startsAt = String(arcadeData?.facilitator?.startsAt ?? "").trim();
   const endsAt = String(arcadeData?.facilitator?.endsAt ?? "").trim();
   return startsAt && endsAt ? `${startsAt}::${endsAt}` : null;
@@ -32,10 +34,16 @@ export function buildBonusMilestoneRequestContext(
   requestedSeason?: string,
 ): BonusMilestoneRequestContext {
   const period = getFacilitatorPeriod(arcadeData);
-  const seasonId = arcadeData?.season?.id ||
+  const seasonId =
+    arcadeData?.season?.id ||
     (period === LEGACY_FACILITATOR_PERIOD ? "2026" : undefined);
 
-  if (!completed || !period || !seasonId || (requestedSeason && requestedSeason !== seasonId)) {
+  if (
+    !completed ||
+    !period ||
+    !seasonId ||
+    (requestedSeason && requestedSeason !== seasonId)
+  ) {
     return { bonusMilestoneCompleted: false };
   }
 
@@ -57,6 +65,8 @@ export function matchesRequestedArcadeSeason(
   requestedSeason?: string,
 ): boolean {
   if (!requestedSeason) return true;
-  return arcadeData.season?.id === requestedSeason ||
-    (!arcadeData.season && requestedSeason === "2026");
+  return (
+    arcadeData.season?.id === requestedSeason ||
+    (!arcadeData.season && requestedSeason === "2026")
+  );
 }

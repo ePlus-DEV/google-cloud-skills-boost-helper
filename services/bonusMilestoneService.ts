@@ -169,12 +169,21 @@ export async function getBonusMilestoneRequestContext(
 ): Promise<BonusMilestoneRequestContext> {
   const account = await findAccount(profileUrl);
   const arcadeData = account?.arcadeData;
-  if (!arcadeData || !account?.facilitatorProgram || !hasAvailableBonusMilestone(arcadeData)) {
+  if (
+    !arcadeData ||
+    !account?.facilitatorProgram ||
+    !hasAvailableBonusMilestone(arcadeData)
+  ) {
     return { bonusMilestoneCompleted: false };
   }
   const stored = await readScopedCompletion(profileUrl, arcadeData);
-  const completed = stored ?? arcadeData.facilitator?.bonusMilestoneCompleted === true;
-  return buildBonusMilestoneRequestContext(arcadeData, completed, requestedSeason);
+  const completed =
+    stored ?? arcadeData.facilitator?.bonusMilestoneCompleted === true;
+  return buildBonusMilestoneRequestContext(
+    arcadeData,
+    completed,
+    requestedSeason,
+  );
 }
 
 /** Persist a profile's manual Bonus Milestone confirmation for its current period. */

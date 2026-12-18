@@ -367,13 +367,19 @@ const ArcadeApiService = {
    * @param requestedSeason - Optional pinned season; omit to follow Hub defaults.
    * @returns The matching score response, or null if the request fails.
    */
-  async fetchArcadeData(url: string, requestedSeason?: string): Promise<ArcadeData | null> {
+  async fetchArcadeData(
+    url: string,
+    requestedSeason?: string,
+  ): Promise<ArcadeData | null> {
     const endpoint = getArcadeEndpoint();
     if (!endpoint) return null;
 
     const canonical = canonicalizeProfileUrl(url) || url;
     const profileId = extractProfileId(url);
-    const facilitator = await getBonusMilestoneRequestContext(canonical, requestedSeason);
+    const facilitator = await getBonusMilestoneRequestContext(
+      canonical,
+      requestedSeason,
+    );
     const payload = {
       url: canonical,
       profileId,

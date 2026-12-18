@@ -67,9 +67,14 @@ describe("Arcade v3 Bonus Milestone request", () => {
   });
 
   it("rejects a pinned future score when an old API ignores the season parameter", async () => {
-    bonusMocks.getBonusMilestoneRequestContext.mockResolvedValue({ bonusMilestoneCompleted: false });
+    bonusMocks.getBonusMilestoneRequestContext.mockResolvedValue({
+      bonusMilestoneCompleted: false,
+    });
 
-    const result = await ArcadeApiService.fetchArcadeData(PROFILE_URL, "2027-s1");
+    const result = await ArcadeApiService.fetchArcadeData(
+      PROFILE_URL,
+      "2027-s1",
+    );
 
     expect(result).toBeNull();
     expect(axios.post).toHaveBeenCalledWith(
@@ -80,7 +85,9 @@ describe("Arcade v3 Bonus Milestone request", () => {
   });
 
   it("submits false when the current season has no claimable bonus", async () => {
-    bonusMocks.getBonusMilestoneRequestContext.mockResolvedValue({ bonusMilestoneCompleted: false });
+    bonusMocks.getBonusMilestoneRequestContext.mockResolvedValue({
+      bonusMilestoneCompleted: false,
+    });
 
     await ArcadeApiService.fetchArcadeData(PROFILE_URL);
 
