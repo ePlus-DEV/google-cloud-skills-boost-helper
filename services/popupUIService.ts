@@ -1732,10 +1732,16 @@ Details:
       clearIntervalById(id);
 
       const isArcade = program?.toLowerCase() === "arcade";
-      const rcKey = el.dataset.countdownKey ||
-        (isArcade ? "countdown_deadline_arcade" : "countdown_deadline_facilitator");
-      const rcToggleKey = el.dataset.countdownToggleKey ||
-        (isArcade ? "countdown_enabled_arcade" : "countdown_enabled_facilitator");
+      const rcKey =
+        el.dataset.countdownKey ||
+        (isArcade
+          ? "countdown_deadline_arcade"
+          : "countdown_deadline_facilitator");
+      const rcToggleKey =
+        el.dataset.countdownToggleKey ||
+        (isArcade
+          ? "countdown_enabled_arcade"
+          : "countdown_enabled_facilitator");
       const fallbackDeadline = getProgramDefaultDeadline(program, rcKey);
       let deadlineDate = new Date(fallbackDeadline);
 
