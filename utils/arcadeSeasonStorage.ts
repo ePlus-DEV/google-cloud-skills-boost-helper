@@ -34,7 +34,7 @@ export async function getQueryableArcadeSeasons(): Promise<ArcadeSeasonOption[]>
   if (!configured) return [];
   let url: URL;
   try { url = new URL(configured); } catch { return []; }
-  if (!/^\\/api\\/(?:v3\\/)?arcade\\/?$/.test(url.pathname)) return [];
+  if (!["/api/arcade", "/api/arcade/", "/api/v3/arcade", "/api/v3/arcade/"].includes(url.pathname)) return [];
   url.pathname = "/api/arcade/seasons";
   const response = await fetch(url.toString(), { cache: "no-store" });
   if (!response.ok) throw new Error("Hub season registry unavailable");
