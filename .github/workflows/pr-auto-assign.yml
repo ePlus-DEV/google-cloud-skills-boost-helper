@@ -1,7 +1,9 @@
 name: pr-auto-assign
 
+# Use the restricted pull_request token: pull_request_target is blocked by
+# GitHub's default event policy in public repositories.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, ready_for_review, synchronize]
 
 concurrency:
@@ -9,131 +11,65 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
+  contents: read
   issues: write
   pull-requests: write
-  contents: read
 
 jobs:
   assign:
+    # PRs from forks have a read-only token; skip writes rather than fail.
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' }}
     runs-on: ubuntu-latest
-    if: ${{ github.event.pull_request.user.login != 'dependabot[bot]' }}
-
     steps:
-      - name: Verify bot token
-        run: |
-          if [ -z "${GH_TOKEN:-}" ]; then
-            echo "::error::EPLUS_BOT_TOKEN is empty. Add it to repository Actions secrets."
-            exit 1
-          fi
-        env:
-          GH_TOKEN: ${{ secrets.EPLUS_BOT_TOKEN }}
-
-      - name: Verify bot identity
-        run: |
-          BOT_LOGIN="$(gh api user --jq .login)"
-          test "$BOT_LOGIN" = "eplus-bot"
-        env:
-          GH_TOKEN: ${{ secrets.EPLUS_BOT_TOKEN }}
-
-      - name: Upsert welcome comment
-        run: |
-          COMMENT_ID="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" \
-            --paginate \
-            --jq ".[] | select(.user.login == \"eplus-bot\" and (.body | contains(\"$COMMENT_MARKER\"))) | .id" \
-            | tail -n 1)"
-
-          if [ -n "$COMMENT_ID" ]; then
-            gh api \
-              --method PATCH \
-              "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID" \
-              -f body="$WELCOME_COMMENT"
-          else
-            gh api \
-              --method POST \
-              "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" \
-              -f body="$WELCOME_COMMENT"
-          fi
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          COMMENT_MARKER: "<!-- eplus-bot-pr-welcome -->"
-          WELCOME_COMMENT: |
-            <!-- eplus-bot-pr-welcome -->
+      - name: Welcome and label contributor PR
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const issue_number = context.issue.number;
+            const author = context.payload.pull_request.user.login;
+            const marker = '<!-- eplus-bot-pr-welcome -->';
+            const body = `${marker}
 
             Thank you for creating this pull request and helping make the project better.
 
-            We will review or merge it after the required checks pass.
-          GH_TOKEN: ${{ secrets.EPLUS_BOT_TOKEN }}
+            We will review or merge it after the required checks pass.`;
 
-      - name: Add pull request labels
-        run: |
-          add_label() {
-            local name="$1"
-            local color="$2"
-            local description="$3"
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner, repo, issue_number, per_page: 100,
+            });
+            // Only edit our own comment. Never overwrite other users' comments.
+            const existing = comments.find(comment =>
+              comment.user?.login === 'github-actions[bot]' && comment.body?.includes(marker)
+            );
+            if (existing) {
+              if (existing.body !== body) {
+                await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+              }
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
 
-            gh api \
-              --method POST \
-              "repos/$GITHUB_REPOSITORY/labels" \
-              -f name="$name" \
-              -f color="$color" \
-              -f description="$description" >/dev/null 2>&1 || true
-
-            gh api \
-              --method POST \
-              "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/labels" \
-              -f labels[]="$name" >/dev/null
-          }
-
-          add_label "needs-review" "fbca04" "Pull request is ready for maintainer review"
-
-          CHANGED_FILES="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --paginate --jq '.[].filename')"
-
-          if echo "$CHANGED_FILES" | grep -Eq '^(entrypoints|src|utils|services|models|constants)/'; then
-            add_label "app" "1d76db" "Application or extension source code"
-          fi
-
-          if echo "$CHANGED_FILES" | grep -Eq '^(entrypoints/(popup|options)|src/components|assets|public)/'; then
-            add_label "ui" "c5def5" "User interface or visual changes"
-          fi
-
-          if echo "$CHANGED_FILES" | grep -Eq '^(_locales|public/_locales|src/lib/i18n|.*messages\.json)'; then
-            add_label "i18n" "bfdadc" "Translation or localization changes"
-          fi
-
-          if echo "$CHANGED_FILES" | grep -Eq '(\.test\.|\.spec\.|^tests?/|^vitest\.|testing-library)'; then
-            add_label "tests" "0e8a16" "Test coverage or test tooling changes"
-          fi
-
-          if echo "$CHANGED_FILES" | grep -Eq '^(\.github/|package\.json|yarn\.lock|wxt\.config\.ts|tsconfig|vite\.config|tailwind|postcss)'; then
-            add_label "build-ci" "5319e7" "Build, CI, release, or project configuration"
-          fi
-
-          if echo "$CHANGED_FILES" | grep -Eq '(^README|^CHANGELOG|^INSTALL|^CONTRIBUTING|^docs/|\.md$)'; then
-            add_label "documentation" "0075ca" "Documentation changes"
-          fi
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          GH_TOKEN: ${{ secrets.EPLUS_BOT_TOKEN }}
-
-      - name: Assign PR author
-        run: |
-          gh api \
-            --method POST \
-            "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/assignees" \
-            -f assignees[]="$PR_AUTHOR" >/dev/null || \
-            echo "::notice::Cannot assign $PR_AUTHOR. The user may not be assignable in this repository."
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
-          GH_TOKEN: ${{ secrets.EPLUS_BOT_TOKEN }}
-
-      - name: Request eplus-bot review
-        run: |
-          gh api \
-            --method POST \
-            "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/requested_reviewers" \
-            -f reviewers[]="eplus-bot" >/dev/null || \
-            echo "::notice::Cannot request eplus-bot review. It may already be requested or unavailable."
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          GH_TOKEN: ${{ secrets.EPLUS_BOT_TOKEN }}
+            const changed = await github.paginate(github.rest.pulls.listFiles, {
+              owner, repo, pull_number: issue_number, per_page: 100,
+            });
+            const names = changed.map(file => file.filename);
+            const labels = ['needs-review'];
+            if (names.some(name => /^(entrypoints|src|utils|services|models|constants)\//.test(name))) labels.push('app');
+            if (names.some(name => /^(entrypoints\/(popup|options)|src\/components|assets|public)\//.test(name))) labels.push('ui');
+            if (names.some(name => /(^|\/)([^/]+\.(test|spec)\.|tests?\/|vitest\.|testing-library)/.test(name))) labels.push('tests');
+            if (names.some(name => /^(\.github\/|package\.json|yarn\.lock|wxt\.config\.ts|tsconfig|vite\.config|tailwind|postcss)/.test(name))) labels.push('build-ci');
+            if (names.some(name => /(^README|^CHANGELOG|^INSTALL|^CONTRIBUTING|^docs\/|\.md$)/.test(name))) labels.push('documentation');
+            // Do not create labels from untrusted PR content; existing repo labels only.
+            const repoLabels = await github.paginate(github.rest.issues.listLabelsForRepo, { owner, repo, per_page: 100 });
+            const known = new Set(repoLabels.map(label => label.name));
+            const safeLabels = labels.filter(label => known.has(label));
+            if (safeLabels.length) {
+              await github.rest.issues.addLabels({ owner, repo, issue_number, labels: safeLabels });
+            }
+            try {
+              await github.rest.issues.addAssignees({ owner, repo, issue_number, assignees: [author] });
+            } catch (error) {
+              core.notice(`PR author not assignable: ${error.message}`);
+            }
