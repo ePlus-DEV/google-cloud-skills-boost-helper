@@ -112,8 +112,34 @@ const PopupService = {
       select.add(missing);
     }
     select.value = selected;
+    const details = document.querySelector<HTMLDetailsElement>(
+      "#popup-arcade-season-details",
+    );
+    const currentLabel = document.querySelector<HTMLElement>(
+      "#popup-arcade-season-current",
+    );
+    const updateSeasonLabel = (seasonId: string): void => {
+      if (!currentLabel) return;
+      if (!seasonId) {
+        const current = options.find(
+          (option) => option.status === "active" && option.queryEnabled,
+        );
+        currentLabel.textContent = current
+          ? `Automatic · ${current.name}`
+          : "Automatic · current season";
+        return;
+      }
+      const chosen = options.find((option) => option.id === seasonId);
+      currentLabel.textContent = chosen
+        ? chosen.name
+        : `${seasonId} · unavailable`;
+    };
+    updateSeasonLabel(selected);
     select.addEventListener("change", async () => {
       const next = select.value;
+      updateSeasonLabel(next);
+      if (details) details.open = false;
+      if (next === await selectedArcadeSeason()) return;
       this.seasonRefreshVersion++;
       await setSelectedArcadeSeason(next);
       const active = await AccountService.getActiveAccount();
