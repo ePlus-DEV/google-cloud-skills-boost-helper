@@ -44,7 +44,7 @@ const PopupService = {
     // Load current account and data
     this.currentAccount = await AccountService.getActiveAccount();
     this.profileUrl = await StorageService.getProfileUrl();
-    await this.initializeSeasonSelector();
+    await this.initializeSeasonStatus();
 
     // Load existing data
     const selectedSeason = await selectedArcadeSeason();
@@ -88,90 +88,32 @@ const PopupService = {
     this.setupEventListeners();
   },
 
-  /** Read available seasons from the Hub instead of guessing future season IDs. */
-  async initializeSeasonSelector(): Promise<void> {
-    const select = document.querySelector<HTMLSelectElement>(
-      "#popup-arcade-season",
-    );
-    if (!select) return;
-    const selected = await selectedArcadeSeason();
-    const options = await getQueryableArcadeSeasons().catch(() => []);
-    select.replaceChildren();
-    select.add(new Option("Automatic (current season)", ""));
-    for (const season of options) {
-      const option = new Option(`${season.name} — ${season.status}`, season.id);
-      option.disabled = !season.queryEnabled;
-      select.add(option);
-    }
-    // Preview the next calendar year without inventing a scoring season.
-    // Only the Hub may publish queryable season IDs (2027-s1, 2027-s2, etc.).
-    const upcomingYear = new Date().getFullYear() + 1;
-    if (!options.some((season) => season.id.startsWith(String(upcomingYear)))) {
-      const upcoming = new Option(
-        `Arcade ${upcomingYear} — awaiting official season announcement`,
-        `upcoming-${upcomingYear}`,
-      );
-      upcoming.disabled = true;
-      select.add(upcoming);
-    }
-    if (
-      selected &&
-      !options.some((option) => option.id === selected && option.queryEnabled)
-    ) {
-      const missing = new Option(`${selected} (unavailable)`, selected);
-      missing.disabled = true;
-      select.add(missing);
-    }
-    select.value = selected;
-    const details = document.querySelector<HTMLDetailsElement>(
-      "#popup-arcade-season-details",
-    );
+  /** The popup always uses Hub's default season; history is viewed on Web. */
+  async initializeSeasonStatus(): Promise<void> {
+    // Previous extension versions allowed pinned seasons. Remove that preference
+    // so upgrades always follow the Hub-selected current/latest queryable season.
+    await setSelectedArcadeSeason("");
     const currentLabel = document.querySelector<HTMLElement>(
       "#popup-arcade-season-current",
     );
-    const updateSeasonLabel = (seasonId: string): void => {
-      if (!currentLabel) return;
-      if (!seasonId) {
-        const current = options.find(
-          (option) => option.status === "active" && option.queryEnabled,
-        );
-        currentLabel.textContent = current
-          ? `Automatic · ${current.name}`
-          : "Automatic · current season";
-        return;
-      }
-      const chosen = options.find((option) => option.id === seasonId);
-      currentLabel.textContent = chosen
-        ? chosen.name
-        : `${seasonId} · unavailable`;
-    };
-    updateSeasonLabel(selected);
-    select.addEventListener("change", async () => {
-      const next = select.value;
-      updateSeasonLabel(next);
-      if (details) details.open = false;
-      if (next === (await selectedArcadeSeason())) return;
-      this.seasonRefreshVersion++;
-      await setSelectedArcadeSeason(next);
-      const active = await AccountService.getActiveAccount();
-      this.currentAccount = active;
-      this.profileUrl =
-        active?.profileUrl || (await StorageService.getProfileUrl());
-      const snapshot = next
-        ? await loadArcadeSeasonSnapshot(this.profileUrl, next)
-        : active?.arcadeData || (await StorageService.getArcadeData());
-      if (snapshot && belongsToSeason(snapshot, next)) {
-        await PopupUIService.updateMainUI(
-          snapshot,
-          Boolean(active?.facilitatorProgram),
-          active ? this.createAccountDisplayText(active) : undefined,
-        );
-        BadgeService.renderBadges(snapshot.badges || []);
-      } else {
-        PopupUIService.showLoadingState();
-        await this.refreshData();
-      }
-    });
+    if (!currentLabel) return;
+    currentLabel.textContent = "Automatic · latest available";
+    // Metadata is optional: never block cached popup rendering on a season query.
+    void getQueryableArcadeSeasons()
+      .then((options) => {
+        const latest =
+          options.find((season) => season.status === "active" && season.queryEnabled) ??
+          options.find((season) => season.queryEnabled);
+        if (currentLabel.isConnected) {
+          currentLabel.textContent = latest
+            ? `Automatic · ${latest.name}`
+            : "Automatic · latest available";
+        }
+      })
+      .catch(() => {
+        // Hub may be temporarily unavailable. The scoring API still decides
+        // which season to display when the popup refreshes.
+      });
   },
 
   /**
