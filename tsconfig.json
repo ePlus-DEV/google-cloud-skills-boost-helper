@@ -5,6 +5,7 @@
     "verbatimModuleSyntax": false,
     "noUncheckedIndexedAccess": false,
     "jsx": "react-jsx",
+    "types": ["chrome"],
     "paths": {
       "~*": [
         "./*"
