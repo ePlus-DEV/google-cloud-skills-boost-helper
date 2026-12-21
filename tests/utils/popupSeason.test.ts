@@ -40,6 +40,8 @@ it("respects the master, destination and popup switches", async () => {
     "arcade_season_web_enabled",
     "arcade_season_extension_enabled",
   ]) {
-    expect(await popupHistoryEnabled(async (key) => key !== disabled)).toBe(false);
+    expect(await popupHistoryEnabled(async (key) => key !== disabled)).toBe(
+      false,
+    );
   }
 });
