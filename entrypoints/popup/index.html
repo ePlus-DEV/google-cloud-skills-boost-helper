@@ -403,20 +403,30 @@
             </div>
           </div>
 
-          <div class="mb-4 px-3">
-            <label
-              for="popup-arcade-season"
-              class="block text-xs text-white/80 font-semibold mb-1"
-              >Arcade season</label
+          <details id="popup-arcade-season-details" class="mx-3 mb-4 group">
+            <summary
+              class="flex cursor-pointer list-none items-center justify-between rounded-lg border border-violet-500/30 bg-slate-900/50 px-3 py-2 text-white/90 transition-colors hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-400 [&::-webkit-details-marker]:hidden"
+              aria-label="Arcade season, expand to change season"
             >
-            <select
-              id="popup-arcade-season"
-              aria-label="Choose Arcade scoring season"
-              class="w-full rounded-lg bg-slate-900 text-white border border-violet-500/40 p-2 text-sm"
-            >
-              <option value="">Automatic (current season)</option>
-            </select>
-          </div>
+              <span class="flex min-w-0 items-center gap-2 text-xs">
+                <i class="fa-solid fa-calendar-days text-violet-300" aria-hidden="true"></i>
+                <span class="text-white/60">Season</span>
+                <span id="popup-arcade-season-current" class="truncate font-semibold">Automatic · current season</span>
+              </span>
+              <i class="fa-solid fa-chevron-down ml-2 shrink-0 text-xs text-white/60 transition-transform group-open:rotate-180" aria-hidden="true"></i>
+            </summary>
+            <div class="rounded-b-lg border border-t-0 border-violet-500/30 bg-slate-900/75 p-3">
+              <label for="popup-arcade-season" class="mb-1 block text-xs text-white/75">View Arcade season</label>
+              <select
+                id="popup-arcade-season"
+                aria-label="Choose Arcade scoring season"
+                class="w-full rounded-lg border border-violet-500/40 bg-slate-900 p-2 text-sm text-white"
+              >
+                <option value="">Automatic (current season)</option>
+              </select>
+              <p class="mt-2 text-xs text-white/55">Automatic follows the Hub's current season. Choose a past season to see its history.</p>
+            </div>
+          </details>
 
           <!-- Milestones Section -->
           <div class="mb-4" id="milestones-section">
