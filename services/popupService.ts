@@ -15,7 +15,7 @@ import {
   belongsToSeason,
   getQueryableArcadeSeasons,
 } from "../utils/arcadeSeasonStorage";
-import { popupSeason } from "../utils/popupSeason";
+import { popupSeason, popupHistoryEnabled } from "../utils/popupSeason";
 
 import { escapeHtmlContent, sanitizeProfileImageUrl } from "../utils/domUtils";
 import {
@@ -103,9 +103,15 @@ const PopupService = {
     if (!panel || !currentLabel) return;
     panel.hidden = true;
     void getQueryableArcadeSeasons()
-      .then((options) => {
+      .then(async (options) => {
         const latest = popupSeason(options);
         if (!latest || !panel.isConnected) return;
+        const firebase = (await import("./firebaseService")).default;
+        if (!firebase.isInitialized()) await firebase.initialize();
+        const enabled = await popupHistoryEnabled((key) =>
+          firebase.getBooleanParam(key, true),
+        );
+        if (!enabled || !panel.isConnected) return;
         currentLabel.textContent = `Automatic · ${latest.name}`;
         panel.hidden = false;
       })

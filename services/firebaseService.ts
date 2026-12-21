@@ -103,6 +103,9 @@ class FirebaseService {
       countdown_enabled_facilitator:
         import.meta.env.WXT_COUNTDOWN_ENABLED_FACILITATOR || "true",
       countdown_deadline_arcade: defaultArcadeDeadline,
+      arcade_season_history_enabled: true,
+      arcade_season_web_enabled: true,
+      arcade_season_extension_enabled: true,
       countdown_enabled_arcade:
         import.meta.env.WXT_COUNTDOWN_ENABLED_ARCADE || "true",
       arcade_milestones: defaultArcadeMilestones,
