@@ -103,6 +103,22 @@ const PopupService = {
       option.disabled = !season.queryEnabled;
       select.add(option);
     }
+    // Preview the next calendar year without inventing a scoring season.
+    // Only the Hub may publish queryable season IDs (2027-s1, 2027-s2, etc.).
+    const latestKnownYear = Math.max(
+      new Date().getFullYear(),
+      ...options.map((season) => Number.parseInt(season.id.slice(0, 4), 10))
+        .filter((year) => Number.isFinite(year)),
+    );
+    const upcomingYear = latestKnownYear + 1;
+    if (!options.some((season) => season.id.startsWith(String(upcomingYear)))) {
+      const upcoming = new Option(
+        `Arcade ${upcomingYear} — awaiting official season announcement`,
+        `upcoming-${upcomingYear}`,
+      );
+      upcoming.disabled = true;
+      select.add(upcoming);
+    }
     if (
       selected &&
       !options.some((option) => option.id === selected && option.queryEnabled)
