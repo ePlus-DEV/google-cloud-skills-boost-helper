@@ -1,8 +1,8 @@
 name: ✨ Auto-label PR
 
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
       pr_number:
@@ -13,6 +13,8 @@ on:
 jobs:
   update-pr:
     name: Update PR
+    # Fork PRs only receive a read-only token; do not try write operations.
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     permissions:
       issues: write
