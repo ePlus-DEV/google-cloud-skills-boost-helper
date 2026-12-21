@@ -150,7 +150,9 @@ describe("PopupService refresh concurrency and initialization", () => {
     const refreshPromise = PopupService.refreshData();
     // Preference lookup is asynchronous. Wait until the request has started
     // before simulating a competing account switch.
-    await vi.waitFor(() => expect(mockedDeps.fetchArcadeData).toHaveBeenCalled());
+    await vi.waitFor(() =>
+      expect(mockedDeps.fetchArcadeData).toHaveBeenCalled(),
+    );
 
     // User switches to Account B before Account A's fetch resolves.
     PopupService.currentAccount = accountB;

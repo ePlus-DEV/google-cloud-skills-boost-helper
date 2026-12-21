@@ -426,8 +426,10 @@ const PopupService = {
         this.seasonRefreshVersion++;
         const season = await selectedArcadeSeason();
         const seasonData = season
-          ? await loadArcadeSeasonSnapshot(account.profileUrl, season) ||
-            (account.arcadeData && belongsToSeason(account.arcadeData, season) ? account.arcadeData : null)
+          ? (await loadArcadeSeasonSnapshot(account.profileUrl, season)) ||
+            (account.arcadeData && belongsToSeason(account.arcadeData, season)
+              ? account.arcadeData
+              : null)
           : account.arcadeData;
         if (seasonData) {
           if (!syncFacilitatorRulesFromApi(seasonData.facilitator)) {
