@@ -15,6 +15,7 @@ import {
   belongsToSeason,
   getQueryableArcadeSeasons,
 } from "../utils/arcadeSeasonStorage";
+import { popupSeason } from "../utils/popupSeason";
 
 import { escapeHtmlContent, sanitizeProfileImageUrl } from "../utils/domUtils";
 import {
@@ -96,19 +97,17 @@ const PopupService = {
     const currentLabel = document.querySelector<HTMLElement>(
       "#popup-arcade-season-current",
     );
-    if (!currentLabel) return;
-    currentLabel.textContent = "Automatic · latest available";
-    // Metadata is optional: never block cached popup rendering on a season query.
+    const panel = document.querySelector<HTMLElement>(
+      "#popup-arcade-season-panel",
+    );
+    if (!panel || !currentLabel) return;
+    panel.hidden = true;
     void getQueryableArcadeSeasons()
       .then((options) => {
-        const latest =
-          options.find((season) => season.status === "active" && season.queryEnabled) ??
-          options.find((season) => season.queryEnabled);
-        if (currentLabel.isConnected) {
-          currentLabel.textContent = latest
-            ? `Automatic · ${latest.name}`
-            : "Automatic · latest available";
-        }
+        const latest = popupSeason(options);
+        if (!latest || !panel.isConnected) return;
+        currentLabel.textContent = `Automatic · ${latest.name}`;
+        panel.hidden = false;
       })
       .catch(() => {
         // Hub may be temporarily unavailable. The scoring API still decides

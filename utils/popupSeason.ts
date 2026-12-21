@@ -1,0 +1,17 @@
+import type { ArcadeSeasonOption } from "./arcadeSeasonStorage";
+
+type Option = ArcadeSeasonOption & { visible?: boolean };
+
+/** Show history only when the Hub offers a distinct alternative. */
+export function popupSeason(options: Option[]): Option | undefined {
+  const choices = options.filter(
+    (s) =>
+      s.queryEnabled &&
+      s.visible !== false &&
+      s.status !== "scheduled" &&
+      s.id.trim() &&
+      !/^2025(?:-|$)/.test(s.id),
+  );
+  if (new Set(choices.map((s) => s.id)).size < 2) return undefined;
+  return choices.find((s) => s.status === "active") ?? choices[0];
+}
