@@ -139,7 +139,7 @@ const PopupService = {
       const next = select.value;
       updateSeasonLabel(next);
       if (details) details.open = false;
-      if (next === await selectedArcadeSeason()) return;
+      if (next === (await selectedArcadeSeason())) return;
       this.seasonRefreshVersion++;
       await setSelectedArcadeSeason(next);
       const active = await AccountService.getActiveAccount();
