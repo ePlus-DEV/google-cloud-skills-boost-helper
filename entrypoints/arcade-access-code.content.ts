@@ -17,7 +17,11 @@ const MONTHLY_LABS_URL = "https://arcade.eplus.dev/#monthly-games";
  * @returns Localized text, or the key when translation is unavailable.
  */
 function translateArcadeMessage(key: string): string {
-  return browser.i18n.getMessage(key) || key;
+  return (
+    browser.i18n.getMessage(
+      key as Parameters<typeof browser.i18n.getMessage>[0],
+    ) || key
+  );
 }
 
 /**
