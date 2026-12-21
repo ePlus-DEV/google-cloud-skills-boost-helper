@@ -401,17 +401,24 @@ const PopupService = {
         // Reload account list to update active status
         await this.loadPopupAccounts();
 
-        // Refresh data for the new account
-        if (account.arcadeData) {
-          if (!syncFacilitatorRulesFromApi(account.arcadeData.facilitator)) {
+        // Render only this account's selected season. Never reuse another
+        // season's most recent default snapshot when switching accounts.
+        this.seasonRefreshVersion++;
+        const season = await selectedArcadeSeason();
+        const seasonData = season
+          ? await loadArcadeSeasonSnapshot(account.profileUrl, season) ||
+            (account.arcadeData && belongsToSeason(account.arcadeData, season) ? account.arcadeData : null)
+          : account.arcadeData;
+        if (seasonData) {
+          if (!syncFacilitatorRulesFromApi(seasonData.facilitator)) {
             resetFacilitatorRulesToFallback();
           }
           await PopupUIService.updateMainUI(
-            account.arcadeData,
+            seasonData,
             Boolean(account.facilitatorProgram),
             this.createAccountDisplayText(account),
           );
-          BadgeService.renderBadges(account.arcadeData.badges || []);
+          BadgeService.renderBadges(seasonData.badges || []);
         } else {
           PopupUIService.showLoadingState();
           await this.refreshData();
