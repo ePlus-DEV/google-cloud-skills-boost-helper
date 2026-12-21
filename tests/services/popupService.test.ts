@@ -83,6 +83,15 @@ vi.mock("../../services/runtimeMessage", () => ({
   default: mockedDeps.sendRuntimeMessage,
 }));
 
+vi.mock("../../utils/arcadeSeasonStorage", () => ({
+  selectedArcadeSeason: vi.fn().mockResolvedValue(""),
+  setSelectedArcadeSeason: vi.fn().mockResolvedValue(undefined),
+  loadArcadeSeasonSnapshot: vi.fn().mockResolvedValue(null),
+  saveArcadeSeasonSnapshot: vi.fn().mockResolvedValue(undefined),
+  belongsToSeason: vi.fn().mockReturnValue(true),
+  getQueryableArcadeSeasons: vi.fn().mockResolvedValue([]),
+}));
+
 import PopupService from "../../services/popupService";
 
 /**
@@ -139,6 +148,11 @@ describe("PopupService refresh concurrency and initialization", () => {
     );
 
     const refreshPromise = PopupService.refreshData();
+    // Preference lookup is asynchronous. Wait until the request has started
+    // before simulating a competing account switch.
+    await vi.waitFor(() =>
+      expect(mockedDeps.fetchArcadeData).toHaveBeenCalled(),
+    );
 
     // User switches to Account B before Account A's fetch resolves.
     PopupService.currentAccount = accountB;
