@@ -129,6 +129,20 @@ const PopupService = {
       "#popup-arcade-season-panel",
     );
     if (!panel || !currentLabel) return;
+    // Preview the real panel in local WXT dev builds even before rollover.
+    // This only changes presentation. Never create a mock season or score.
+    if (import.meta.env.DEV) {
+      currentLabel.textContent = "Automatic · latest available";
+      panel.hidden = false;
+      void this.registry.then((options) => {
+        const latest = defaultSeason(options);
+        if (latest && panel.isConnected) {
+          currentLabel.textContent = `Automatic · ${latest.name}`;
+        }
+      });
+      return;
+    }
+
     panel.hidden = true;
     this.registry
       .then(async (options) => {
