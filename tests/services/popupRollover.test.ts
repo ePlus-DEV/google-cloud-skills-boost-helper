@@ -1,3 +1,4 @@
+import { fakeBrowser } from "wxt/testing/fake-browser";
 import { afterEach, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import Popup from "../../services/popupService";
@@ -47,6 +48,7 @@ afterEach(() => {
 });
 
 it("one popup follows 2026 → gap → S1 → gap → S2 without leaking scores, tiers or bonuses", async () => {
+  vi.spyOn(fakeBrowser.i18n, "getMessage").mockReturnValue("");
   vi.stubEnv("WXT_ARCADE_POINT_URL", "https://example.test/api/v3/arcade");
   const html = readFileSync("entrypoints/popup/index.html", "utf8");
   document.body.innerHTML = new DOMParser().parseFromString(
