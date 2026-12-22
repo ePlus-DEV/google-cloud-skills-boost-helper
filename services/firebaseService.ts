@@ -103,6 +103,9 @@ class FirebaseService {
       countdown_enabled_facilitator:
         import.meta.env.WXT_COUNTDOWN_ENABLED_FACILITATOR || "true",
       countdown_deadline_arcade: defaultArcadeDeadline,
+      arcade_season_history_enabled: true,
+      arcade_season_web_enabled: true,
+      arcade_season_extension_enabled: true,
       countdown_enabled_arcade:
         import.meta.env.WXT_COUNTDOWN_ENABLED_ARCADE || "true",
       arcade_milestones: defaultArcadeMilestones,
@@ -559,7 +562,26 @@ class FirebaseService {
   }
 
   /**
-   * Generic helper to get a boolean parameter from Remote Config with fallback
+   * Read a boolean history feature flag, failing closed until Remote Config is fetched successfully.
+   *
+   * @param key - Remote Config parameter key to read.
+   * @returns The remote flag value, true when the fetched config has no remote value for the key, or false before a successful fetch.
+   */
+  async historyFlag(key: string): Promise<boolean> {
+    if (!this.initialized || !this.remoteConfig) return false;
+    await this.ensureFetched();
+    if (!this.lastFetchAt || this.remoteConfig.lastFetchStatus !== "success")
+      return false;
+    const flag = getValue(this.remoteConfig, key);
+    return flag.getSource() === "remote" ? flag.asBoolean() : true;
+  }
+
+  /**
+   * Get a boolean parameter from Remote Config, using the fallback outside a remote-sourced value.
+   *
+   * @param key - Remote Config parameter key to read.
+   * @param fallback - Value returned when no remote-sourced value is available.
+   * @returns The remote boolean value, or the fallback.
    */
   async getBooleanParam(key: string, fallback: boolean): Promise<boolean> {
     try {

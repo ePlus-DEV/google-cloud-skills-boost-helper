@@ -88,8 +88,13 @@ vi.mock("../../utils/arcadeSeasonStorage", () => ({
   setSelectedArcadeSeason: vi.fn().mockResolvedValue(undefined),
   loadArcadeSeasonSnapshot: vi.fn().mockResolvedValue(null),
   saveArcadeSeasonSnapshot: vi.fn().mockResolvedValue(undefined),
-  belongsToSeason: vi.fn().mockReturnValue(true),
-  getQueryableArcadeSeasons: vi.fn().mockResolvedValue([]),
+  belongsToSeason: (data: ArcadeData, id: string) =>
+    !id || (data.season?.id ?? "2026") === id,
+  getQueryableArcadeSeasons: vi
+    .fn()
+    .mockResolvedValue([
+      { id: "2026", name: "2026", status: "active", queryEnabled: true },
+    ]),
 }));
 
 import PopupService from "../../services/popupService";
@@ -121,6 +126,7 @@ function createAccountFixture(id: string, points: number): Account {
 describe("PopupService refresh concurrency and initialization", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    PopupService.registry = null;
     document.body.innerHTML = `
       <div id="account-list"></div>
       <span id="account-count"></span>
@@ -196,6 +202,28 @@ describe("PopupService refresh concurrency and initialization", () => {
       true,
       "User accA",
     );
+  });
+
+  it("rejects a previous account season and fails closed without a registry", async () => {
+    const account = createAccountFixture("old", 120);
+    const season = {
+      id: "2027-s1",
+      name: "S1",
+      status: "active",
+      queryEnabled: true,
+    };
+    PopupService.registry = Promise.resolve([season]);
+    await expect(
+      PopupService.validSnapshot(account.profileUrl, account.arcadeData),
+    ).resolves.toBeNull();
+    PopupService.registry = Promise.resolve([]);
+    await expect(
+      PopupService.validSnapshot(account.profileUrl, account.arcadeData),
+    ).resolves.toBeNull();
+    PopupService.registry = Promise.reject(new Error("offline"));
+    await expect(
+      PopupService.validSnapshot(account.profileUrl, account.arcadeData),
+    ).resolves.toBeNull();
   });
 
   it("hydrates cached popup UI without waiting for remote markdown fetch", async () => {
