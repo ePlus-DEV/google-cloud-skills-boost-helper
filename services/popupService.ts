@@ -140,7 +140,8 @@ const PopupService = {
         const enabled = await popupHistoryEnabled((key) =>
           firebase.historyFlag(key),
         );
-        if (!enabled || !panel.isConnected || this.registry !== registry) return;
+        if (!enabled || !panel.isConnected || this.registry !== registry)
+          return;
         currentLabel.textContent = `Automatic · ${latest.name}`;
         panel.hidden = false;
       })
@@ -542,13 +543,17 @@ const PopupService = {
         requestProfileUrl,
         requestedSeason || undefined,
       );
-      const expected = requestedSeason || defaultSeason((await registry) ?? [])?.id;
+      const expected =
+        requestedSeason || defaultSeason((await registry) ?? [])?.id;
       const isSameActiveAccount =
         (this.currentAccount?.id ?? null) === targetAccountId &&
         this.profileUrl === requestProfileUrl &&
         this.seasonRefreshVersion === refreshVersion;
 
-      if (arcadeData && belongsToSeason(arcadeData, expected || requestedSeason)) {
+      if (
+        arcadeData &&
+        belongsToSeason(arcadeData, expected || requestedSeason)
+      ) {
         const refreshedData: ArcadeData = {
           ...arcadeData,
           lastUpdated: new Date().toISOString(),

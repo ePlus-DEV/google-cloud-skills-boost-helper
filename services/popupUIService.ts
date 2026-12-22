@@ -586,7 +586,13 @@ const PopupUIService = {
    * Show error state
    */
   showErrorState(): void {
-    for (const selector of ["#current-level", "#next-level", "#prize-pool-info", "#avatar-score-badge", "#bonus-points"]) {
+    for (const selector of [
+      "#current-level",
+      "#next-level",
+      "#prize-pool-info",
+      "#avatar-score-badge",
+      "#bonus-points",
+    ]) {
       this.updateElementText(selector, "");
     }
     this.updateProgressBar(0);
@@ -779,7 +785,9 @@ const PopupUIService = {
     // Calculate facilitator bonus points only if:
     // 1. Account has facilitatorProgram enabled (includeFacilitator = true) AND
     // 2. Firebase config allows it globally (facilitatorGloballyEnabled = true)
-    const hasSeasonRules = !data.season?.id || data.season.id === "2026" ||
+    const hasSeasonRules =
+      !data.season?.id ||
+      data.season.id === "2026" ||
       syncFacilitatorRulesFromApi(data.facilitator);
     const shouldCalculateBonus =
       hasSeasonRules &&
