@@ -351,7 +351,7 @@ const PopupUIService = {
    */
   async calculateLeagueInfo(totalPoints: number, scoped?: Milestone[]) {
     const roundedPoints = Math.floor(totalPoints);
-    const milestones = scoped ?? await this.getArcadeMilestones(); // May throw error if remote config unavailable
+    const milestones = scoped ?? (await this.getArcadeMilestones()); // May throw error if remote config unavailable
 
     // Find the first milestone that requires more points than the user has
     const nextIndex = milestones.findIndex(
@@ -857,25 +857,36 @@ const PopupUIService = {
     try {
       const scoped = seasonTiers(data.season);
       if (scoped && !scoped.length) {
-        this.updateElementText("#current-level", this.getI18nMessage("textTiersPending", "Tiers pending"));
+        this.updateElementText(
+          "#current-level",
+          this.getI18nMessage("textTiersPending", "Tiers pending"),
+        );
         this.updateElementText("#next-level", "");
         this.updateProgressBar(0);
         const pool = this.querySelector<HTMLElement>("#prize-pool-info");
-        if (pool) { pool.textContent = ""; pool.title = ""; }
-        this.querySelector<HTMLElement>("#prize-pool-help")?.removeAttribute("data-tooltip");
+        if (pool) {
+          pool.textContent = "";
+          pool.title = "";
+        }
+        this.querySelector<HTMLElement>("#prize-pool-help")?.removeAttribute(
+          "data-tooltip",
+        );
       } else {
-      const leagueInfo = await this.calculateLeagueInfo(finalTotalPoints, scoped);
-      this.updateLeagueInfo(
-        leagueInfo.currentLeague,
-        leagueInfo.isMaxLevel,
-        leagueInfo.nextMilestone.points,
-        finalTotalPoints,
-        leagueInfo.nextMilestone,
-        leagueInfo.prizeTier,
-        leagueInfo.hasPrizePoolData,
-        leagueInfo.waterfallApplied,
-      );
-      this.updateProgressBar(leagueInfo.progressPercent);
+        const leagueInfo = await this.calculateLeagueInfo(
+          finalTotalPoints,
+          scoped,
+        );
+        this.updateLeagueInfo(
+          leagueInfo.currentLeague,
+          leagueInfo.isMaxLevel,
+          leagueInfo.nextMilestone.points,
+          finalTotalPoints,
+          leagueInfo.nextMilestone,
+          leagueInfo.prizeTier,
+          leagueInfo.hasPrizePoolData,
+          leagueInfo.waterfallApplied,
+        );
+        this.updateProgressBar(leagueInfo.progressPercent);
       }
     } catch (error) {
       console.error(

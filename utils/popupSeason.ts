@@ -17,7 +17,11 @@ function eligible(options: Option[]): Option[] {
 
 export function defaultSeason(options: Option[]): Option | undefined {
   const choices = eligible(options);
-  return choices.find(s => s.isDefault) ?? choices.find(s => s.status === "active") ?? choices[0];
+  return (
+    choices.find((s) => s.isDefault) ??
+    choices.find((s) => s.status === "active") ??
+    choices[0]
+  );
 }
 
 export function popupSeason(options: Option[]): Option | undefined {
@@ -38,10 +42,21 @@ export async function popupHistoryEnabled(
   return flags.every(Boolean);
 }
 
-export function seasonTiers(season?: { id: string; tiers?: { points: number; league: string }[] }) {
+export function seasonTiers(season?: {
+  id: string;
+  tiers?: { points: number; league: string }[];
+}) {
   if (!season || season.id === "2026") return undefined;
   if (!Array.isArray(season.tiers)) return [];
-  return season.tiers.filter(t => t && Number.isFinite(t.points) && t.points > 0 &&
-    typeof t.league === "string" && t.league.trim()).map(({points, league}) => ({points, league}))
-    .sort((a,b) => a.points - b.points);
+  return season.tiers
+    .filter(
+      (t) =>
+        t &&
+        Number.isFinite(t.points) &&
+        t.points > 0 &&
+        typeof t.league === "string" &&
+        t.league.trim(),
+    )
+    .map(({ points, league }) => ({ points, league }))
+    .sort((a, b) => a.points - b.points);
 }
