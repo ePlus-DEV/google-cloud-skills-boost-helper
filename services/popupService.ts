@@ -94,6 +94,13 @@ const PopupService = {
   /** The popup always uses Hub's default season; history is viewed on Web. */
   registry: null as ReturnType<typeof getQueryableArcadeSeasons> | null,
 
+  /**
+   * Resolve a cached snapshot that is verified against the Hub default season.
+   *
+   * @param url - Profile URL the snapshot belongs to.
+   * @param latest - Most recently saved snapshot, when available.
+   * @returns The verified cached snapshot, or null when none matches the default season.
+   */
   async validSnapshot(
     url: string,
     latest?: ArcadeData | null,
@@ -107,6 +114,9 @@ const PopupService = {
     return loadArcadeSeasonSnapshot(url, id).catch(() => null);
   },
 
+  /**
+   * Clear any legacy pinned season and reveal the automatic-season history status when enabled.
+   */
   async initializeSeasonStatus(): Promise<void> {
     // Previous extension versions allowed pinned seasons. Remove that preference
     // so upgrades always follow the Hub-selected current/latest queryable season.
@@ -120,7 +130,7 @@ const PopupService = {
     );
     if (!panel || !currentLabel) return;
     panel.hidden = true;
-    void this.registry
+    this.registry
       .then(async (options) => {
         const latest = popupSeason(options);
         if (!latest || !panel.isConnected) return;
@@ -498,7 +508,10 @@ const PopupService = {
     const lastSaved = this.currentAccount
       ? this.currentAccount.arcadeData
       : await StorageService.getArcadeData();
-    const fallback = async () => {
+    /**
+     * Restore the season-verified cached snapshot when this refresh is still current.
+     */
+    const restoreCachedSnapshotFallback = async () => {
       this.registry = getQueryableArcadeSeasons().catch(() => []);
       const snapshot = await this.validSnapshot(requestProfileUrl, lastSaved);
       if (
@@ -570,7 +583,7 @@ const PopupService = {
           BadgeService.renderBadges(refreshedData.badges || []);
         }
       } else if (isSameActiveAccount) {
-        await fallback();
+        await restoreCachedSnapshotFallback();
       }
     } catch (error) {
       console.debug("Failed to refresh arcade data:", error);
@@ -579,7 +592,7 @@ const PopupService = {
         this.profileUrl === requestProfileUrl &&
         this.seasonRefreshVersion === refreshVersion;
       if (isSameActiveAccount) {
-        await fallback().catch((restoreError) => {
+        await restoreCachedSnapshotFallback().catch((restoreError) => {
           console.debug("Failed to restore cached arcade data:", restoreError);
           PopupUIService.showErrorState();
         });

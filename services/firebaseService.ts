@@ -562,7 +562,10 @@ class FirebaseService {
   }
 
   /**
-   * Generic helper to get a boolean parameter from Remote Config with fallback
+   * Read a boolean history feature flag, failing closed until Remote Config is fetched successfully.
+   *
+   * @param key - Remote Config parameter key to read.
+   * @returns The remote flag value, true when the fetched config has no remote value for the key, or false before a successful fetch.
    */
   async historyFlag(key: string): Promise<boolean> {
     if (!this.initialized || !this.remoteConfig) return false;
@@ -573,6 +576,13 @@ class FirebaseService {
     return flag.getSource() === "remote" ? flag.asBoolean() : true;
   }
 
+  /**
+   * Get a boolean parameter from Remote Config, using the fallback outside a remote-sourced value.
+   *
+   * @param key - Remote Config parameter key to read.
+   * @param fallback - Value returned when no remote-sourced value is available.
+   * @returns The remote boolean value, or the fallback.
+   */
   async getBooleanParam(key: string, fallback: boolean): Promise<boolean> {
     try {
       // In local environment, use local store

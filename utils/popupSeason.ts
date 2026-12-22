@@ -2,7 +2,12 @@ import type { ArcadeSeasonOption } from "./arcadeSeasonStorage";
 
 type Option = ArcadeSeasonOption & { visible?: boolean };
 
-/** Show history only when the Hub offers a distinct alternative. */
+/**
+ * Keep seasons that may be offered for history: queryable, visible, not scheduled, and not legacy 2025.
+ *
+ * @param options - Season options reported by the Hub registry.
+ * @returns The eligible season options, in registry order.
+ */
 function eligible(options: Option[]): Option[] {
   const choices = options.filter(
     (s) =>
@@ -15,6 +20,12 @@ function eligible(options: Option[]): Option[] {
   return choices;
 }
 
+/**
+ * Pick the Hub default season, preferring the flagged default, then the active season, then the first eligible season.
+ *
+ * @param options - Season options reported by the Hub registry.
+ * @returns The default eligible season, or undefined when none is eligible.
+ */
 export function defaultSeason(options: Option[]): Option | undefined {
   const choices = eligible(options);
   return (
@@ -24,13 +35,24 @@ export function defaultSeason(options: Option[]): Option | undefined {
   );
 }
 
+/**
+ * Pick the season to label in the popup, only when history offers a distinct alternative season.
+ *
+ * @param options - Season options reported by the Hub registry.
+ * @returns The default season when at least two distinct eligible seasons exist, otherwise undefined.
+ */
 export function popupSeason(options: Option[]): Option | undefined {
   const choices = eligible(options);
   if (new Set(choices.map((s) => s.id)).size < 2) return undefined;
   return defaultSeason(choices);
 }
 
-/** Don't offer a link to web history when the destination is disabled. */
+/**
+ * Check the master, destination, and popup switches before offering a link to web history.
+ *
+ * @param read - Reader for one boolean Remote Config flag.
+ * @returns True only when every history switch is enabled.
+ */
 export async function popupHistoryEnabled(
   read: (key: string) => Promise<boolean>,
 ): Promise<boolean> {
@@ -42,6 +64,12 @@ export async function popupHistoryEnabled(
   return flags.every(Boolean);
 }
 
+/**
+ * Normalize a split season's reward tiers, never reusing the legacy 2026 tiers.
+ *
+ * @param season - Season identity and its Hub-reported tiers, when available.
+ * @returns Sorted valid tiers for a split season, an empty list when it reports none, or undefined for legacy seasons.
+ */
 export function seasonTiers(season?: {
   id: string;
   tiers?: { points: number; league: string }[];

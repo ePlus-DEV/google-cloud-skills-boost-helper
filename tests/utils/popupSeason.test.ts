@@ -39,15 +39,15 @@ it("shows history only with two distinct queryable seasons", () => {
 });
 
 it("respects the master, destination and popup switches", async () => {
-  expect(await popupHistoryEnabled(async () => true)).toBe(true);
+  expect(await popupHistoryEnabled(() => Promise.resolve(true))).toBe(true);
   for (const disabled of [
     "arcade_season_history_enabled",
     "arcade_season_web_enabled",
     "arcade_season_extension_enabled",
   ]) {
-    expect(await popupHistoryEnabled(async (key) => key !== disabled)).toBe(
-      false,
-    );
+    expect(
+      await popupHistoryEnabled((key) => Promise.resolve(key !== disabled)),
+    ).toBe(false);
   }
 });
 
