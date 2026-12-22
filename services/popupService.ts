@@ -15,7 +15,7 @@ import {
   belongsToSeason,
   getQueryableArcadeSeasons,
 } from "../utils/arcadeSeasonStorage";
-import { popupSeason, popupHistoryEnabled } from "../utils/popupSeason";
+import { defaultSeason, popupSeason, popupHistoryEnabled } from "../utils/popupSeason";
 
 import { escapeHtmlContent, sanitizeProfileImageUrl } from "../utils/domUtils";
 import {
@@ -48,14 +48,10 @@ const PopupService = {
     await this.initializeSeasonStatus();
 
     // Load existing data
-    const selectedSeason = await selectedArcadeSeason();
-    const latestData = await StorageService.getArcadeData();
-    const arcadeData = selectedSeason
-      ? (await loadArcadeSeasonSnapshot(this.profileUrl, selectedSeason)) ||
-        (latestData && belongsToSeason(latestData, selectedSeason)
-          ? latestData
-          : null)
-      : latestData;
+    const latestData = this.currentAccount
+      ? this.currentAccount.arcadeData
+      : await StorageService.getArcadeData();
+    const arcadeData = this.profileUrl ? await this.validSnapshot(this.profileUrl, latestData) : null;
 
     if (!this.profileUrl && !this.currentAccount) {
       this.showAuthScreen();
@@ -90,10 +86,21 @@ const PopupService = {
   },
 
   /** The popup always uses Hub's default season; history is viewed on Web. */
+  registry: null as ReturnType<typeof getQueryableArcadeSeasons> | null,
+
+  async validSnapshot(url: string, latest?: ArcadeData | null): Promise<ArcadeData | null> {
+    const options = await (this.registry ?? getQueryableArcadeSeasons()).catch(() => []);
+    const id = defaultSeason(options)?.id;
+    if (!id) return null;
+    if (latest && belongsToSeason(latest, id)) return latest;
+    return loadArcadeSeasonSnapshot(url, id).catch(() => null);
+  },
+
   async initializeSeasonStatus(): Promise<void> {
     // Previous extension versions allowed pinned seasons. Remove that preference
     // so upgrades always follow the Hub-selected current/latest queryable season.
     await setSelectedArcadeSeason("");
+    this.registry = getQueryableArcadeSeasons().catch(() => []);
     const currentLabel = document.querySelector<HTMLElement>(
       "#popup-arcade-season-current",
     );
@@ -102,14 +109,14 @@ const PopupService = {
     );
     if (!panel || !currentLabel) return;
     panel.hidden = true;
-    void getQueryableArcadeSeasons()
+    void this.registry
       .then(async (options) => {
         const latest = popupSeason(options);
         if (!latest || !panel.isConnected) return;
         const firebase = (await import("./firebaseService")).default;
         if (!firebase.isInitialized()) await firebase.initialize();
         const enabled = await popupHistoryEnabled((key) =>
-          firebase.getBooleanParam(key, true),
+          firebase.historyFlag(key),
         );
         if (!enabled || !panel.isConnected) return;
         currentLabel.textContent = `Automatic · ${latest.name}`;
@@ -407,14 +414,11 @@ const PopupService = {
 
         // Render only this account's selected season. Never reuse another
         // season's most recent default snapshot when switching accounts.
-        this.seasonRefreshVersion++;
-        const season = await selectedArcadeSeason();
-        const seasonData = season
-          ? (await loadArcadeSeasonSnapshot(account.profileUrl, season)) ||
-            (account.arcadeData && belongsToSeason(account.arcadeData, season)
-              ? account.arcadeData
-              : null)
-          : account.arcadeData;
+        const version = ++this.seasonRefreshVersion;
+        PopupUIService.showLoadingState();
+        this.registry = getQueryableArcadeSeasons().catch(() => []);
+        const seasonData = await this.validSnapshot(account.profileUrl, account.arcadeData);
+        if (version !== this.seasonRefreshVersion || this.currentAccount?.id !== account.id) return;
         if (seasonData) {
           if (!syncFacilitatorRulesFromApi(seasonData.facilitator)) {
             resetFacilitatorRulesToFallback();
@@ -473,14 +477,14 @@ const PopupService = {
     const requestProfileUrl = this.profileUrl;
     const requestedSeason = await selectedArcadeSeason();
     const refreshVersion = ++this.seasonRefreshVersion;
-    const lastSaved =
-      this.currentAccount?.arcadeData || (await StorageService.getArcadeData());
-    const cachedArcadeData = requestedSeason
-      ? (await loadArcadeSeasonSnapshot(requestProfileUrl, requestedSeason)) ||
-        (lastSaved && belongsToSeason(lastSaved, requestedSeason)
-          ? lastSaved
-          : null)
-      : lastSaved;
+    const lastSaved = this.currentAccount ? this.currentAccount.arcadeData : await StorageService.getArcadeData();
+    const fallback = async () => {
+      this.registry = getQueryableArcadeSeasons().catch(() => []);
+      const snapshot = await this.validSnapshot(requestProfileUrl, lastSaved);
+      if (this.profileUrl === requestProfileUrl && this.seasonRefreshVersion === refreshVersion) {
+        await this.restoreCachedDataOrShowError(snapshot);
+      }
+    };
 
     const refreshButtons = document.querySelectorAll(
       ".refresh-button",
@@ -543,7 +547,7 @@ const PopupService = {
           BadgeService.renderBadges(refreshedData.badges || []);
         }
       } else if (isSameActiveAccount) {
-        await this.restoreCachedDataOrShowError(cachedArcadeData);
+        await fallback();
       }
     } catch (error) {
       console.debug("Failed to refresh arcade data:", error);
@@ -552,7 +556,7 @@ const PopupService = {
         this.profileUrl === requestProfileUrl &&
         this.seasonRefreshVersion === refreshVersion;
       if (isSameActiveAccount) {
-        await this.restoreCachedDataOrShowError(cachedArcadeData).catch(
+        await fallback().catch(
           (restoreError) => {
             console.debug(
               "Failed to restore cached arcade data:",

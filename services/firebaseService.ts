@@ -564,6 +564,14 @@ class FirebaseService {
   /**
    * Generic helper to get a boolean parameter from Remote Config with fallback
    */
+  async historyFlag(key: string): Promise<boolean> {
+    if (!this.initialized || !this.remoteConfig) return false;
+    await this.ensureFetched();
+    if (!this.lastFetchAt || this.remoteConfig.lastFetchStatus !== "success") return false;
+    const flag = getValue(this.remoteConfig, key);
+    return flag.getSource() === "remote" ? flag.asBoolean() : true;
+  }
+
   async getBooleanParam(key: string, fallback: boolean): Promise<boolean> {
     try {
       // In local environment, use local store

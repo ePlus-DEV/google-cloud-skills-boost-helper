@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { popupSeason, popupHistoryEnabled } from "../../utils/popupSeason";
+import { defaultSeason, seasonTiers, popupSeason, popupHistoryEnabled } from "../../utils/popupSeason";
 
 const current = {
   id: "2026",
@@ -44,4 +44,18 @@ it("respects the master, destination and popup switches", async () => {
       false,
     );
   }
+});
+
+it("uses Hub defaults independently of popup history visibility", () => {
+  expect(defaultSeason([current])?.id).toBe("2026");
+  expect(defaultSeason([ended, next])?.id).toBe("2027-s1");
+  expect(defaultSeason([next, {...next,id:"2027-s2",isDefault:true}])?.id).toBe("2027-s2");
+  expect(defaultSeason([])).toBeUndefined();
+});
+
+it("never reuses legacy rewards for a split season", () => {
+  expect(seasonTiers(current)).toBeUndefined();
+  expect(seasonTiers(next)).toEqual([]);
+  expect(seasonTiers({...next,tiers:[{points:80,league:"B"},{points:40,league:"A"}]}))
+    .toEqual([{points:40,league:"A"},{points:80,league:"B"}]);
 });

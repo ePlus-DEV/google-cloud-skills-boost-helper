@@ -8,6 +8,7 @@ export type ArcadeSeasonOption = {
   name: string;
   status: string;
   queryEnabled: boolean;
+  isDefault?: boolean;
 };
 
 /** Empty string means Hub chooses its current/default season. */
@@ -66,7 +67,7 @@ export async function getQueryableArcadeSeasons(): Promise<
   )
     return [];
   url.pathname = "/api/arcade/seasons";
-  const response = await fetch(url.toString(), { cache: "no-store" });
+  const response = await fetch(url.toString(), { cache: "no-store", signal: AbortSignal.timeout(4000) });
   if (!response.ok) throw new Error("Hub season registry unavailable");
   const raw: unknown = await response.json();
   if (
@@ -75,6 +76,8 @@ export async function getQueryableArcadeSeasons(): Promise<
     !Array.isArray((raw as { seasons?: unknown }).seasons)
   )
     return [];
+  const defaultId = (raw as { defaultSeasonId?: string | null }).defaultSeasonId;
+  if (defaultId === null) return [];
   return (raw as { seasons: unknown[] }).seasons.filter(
     (item): item is ArcadeSeasonOption => {
       if (!item || typeof item !== "object") return false;
@@ -85,5 +88,5 @@ export async function getQueryableArcadeSeasons(): Promise<
         typeof value.queryEnabled === "boolean"
       );
     },
-  );
+  ).map(item => ({ ...item, isDefault: item.id === defaultId }));
 }
