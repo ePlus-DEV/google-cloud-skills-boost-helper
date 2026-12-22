@@ -129,20 +129,7 @@ const PopupService = {
       "#popup-arcade-season-panel",
     );
     if (!panel || !currentLabel) return;
-    // Preview the real panel in local WXT dev builds even before rollover.
-    // This only changes presentation. Never create a mock season or score.
-    if (import.meta.env.DEV) {
-      currentLabel.textContent = "Automatic · latest available";
-      panel.hidden = false;
-      void this.registry.then((options) => {
-        const latest = defaultSeason(options);
-        if (latest && panel.isConnected) {
-          currentLabel.textContent = `Automatic · ${latest.name}`;
-        }
-      });
-      return;
-    }
-
+    const registry = this.registry;
     panel.hidden = true;
     this.registry
       .then(async (options) => {
@@ -153,7 +140,7 @@ const PopupService = {
         const enabled = await popupHistoryEnabled((key) =>
           firebase.historyFlag(key),
         );
-        if (!enabled || !panel.isConnected) return;
+        if (!enabled || !panel.isConnected || this.registry !== registry) return;
         currentLabel.textContent = `Automatic · ${latest.name}`;
         panel.hidden = false;
       })
@@ -451,7 +438,7 @@ const PopupService = {
         // season's most recent default snapshot when switching accounts.
         const version = ++this.seasonRefreshVersion;
         PopupUIService.showLoadingState();
-        this.registry = getQueryableArcadeSeasons().catch(() => []);
+        await this.initializeSeasonStatus();
         const seasonData = await this.validSnapshot(
           account.profileUrl,
           account.arcadeData,
@@ -517,8 +504,10 @@ const PopupService = {
 
     const targetAccountId = this.currentAccount?.id ?? null;
     const requestProfileUrl = this.profileUrl;
-    const requestedSeason = await selectedArcadeSeason();
     const refreshVersion = ++this.seasonRefreshVersion;
+    const requestedSeason = await selectedArcadeSeason();
+    if (!requestedSeason) await this.initializeSeasonStatus();
+    const registry = this.registry;
     const lastSaved = this.currentAccount
       ? this.currentAccount.arcadeData
       : await StorageService.getArcadeData();
@@ -526,7 +515,6 @@ const PopupService = {
      * Restore the season-verified cached snapshot when this refresh is still current.
      */
     const restoreCachedSnapshotFallback = async () => {
-      this.registry = getQueryableArcadeSeasons().catch(() => []);
       const snapshot = await this.validSnapshot(requestProfileUrl, lastSaved);
       if (
         this.profileUrl === requestProfileUrl &&
@@ -554,12 +542,13 @@ const PopupService = {
         requestProfileUrl,
         requestedSeason || undefined,
       );
+      const expected = requestedSeason || defaultSeason((await registry) ?? [])?.id;
       const isSameActiveAccount =
         (this.currentAccount?.id ?? null) === targetAccountId &&
         this.profileUrl === requestProfileUrl &&
         this.seasonRefreshVersion === refreshVersion;
 
-      if (arcadeData && belongsToSeason(arcadeData, requestedSeason)) {
+      if (arcadeData && belongsToSeason(arcadeData, expected || requestedSeason)) {
         const refreshedData: ArcadeData = {
           ...arcadeData,
           lastUpdated: new Date().toISOString(),

@@ -4,6 +4,7 @@ import { LEGACY_ARCADE_DEADLINE } from "../utils/arcadeSeason";
 import {
   FACILITATOR_MILESTONE_REQUIREMENTS as SHARED_FACI_REQUIREMENTS,
   FACILITATOR_MILESTONE_POINTS as SHARED_FACI_POINTS,
+  syncFacilitatorRulesFromApi,
   calculateFacilitatorBonus,
   calculateMilestoneBonusBreakdown,
 } from "./facilitatorService";
@@ -585,6 +586,12 @@ const PopupUIService = {
    * Show error state
    */
   showErrorState(): void {
+    for (const selector of ["#current-level", "#next-level", "#prize-pool-info", "#avatar-score-badge", "#bonus-points"]) {
+      this.updateElementText(selector, "");
+    }
+    this.updateProgressBar(0);
+    this.querySelector("#points-breakdown-card")?.classList.add("hidden");
+    this.querySelector("#milestones-section")?.classList.add("hidden");
     const updates: UIUpdateData[] = [
       {
         selector: "#user-name",
@@ -772,7 +779,10 @@ const PopupUIService = {
     // Calculate facilitator bonus points only if:
     // 1. Account has facilitatorProgram enabled (includeFacilitator = true) AND
     // 2. Firebase config allows it globally (facilitatorGloballyEnabled = true)
+    const hasSeasonRules = !data.season?.id || data.season.id === "2026" ||
+      syncFacilitatorRulesFromApi(data.facilitator);
     const shouldCalculateBonus =
+      hasSeasonRules &&
       includeFacilitator &&
       facilitatorGloballyEnabled &&
       data.facilitator?.bonusIncludedInTotal !== true;
@@ -906,10 +916,14 @@ const PopupUIService = {
     this.toggleElementVisibility("#arcade-points", true);
 
     // Show/hide milestone section based on current account's facilitator program
-    this.updateMilestoneSection();
+    if (hasSeasonRules) {
+      this.updateMilestoneSection();
+    } else {
+      this.querySelector("#milestones-section")?.classList.add("hidden");
+      this.querySelector("#milestone-program-badge")?.classList.add("hidden");
+    }
 
-    // Update milestone data if faciCounts is available
-    if (faciCounts) {
+    if (hasSeasonRules && faciCounts) {
       this.updateMilestoneData(faciCounts);
     }
 
