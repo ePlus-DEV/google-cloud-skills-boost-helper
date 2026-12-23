@@ -82,11 +82,27 @@ jobs:
           path: coverage/
           retention-days: 7
 
-      - name: Build extension
+      - name: Build extension with development preview requested
+        env:
+          WXT_ARCADE_SEASON_MOCK: "true"
         run: yarn build
 
-      - name: Build Firefox extension
+      - name: Build Firefox extension with development preview requested
+        env:
+          WXT_ARCADE_SEASON_MOCK: "true"
         run: yarn build:firefox
+
+      - name: Verify production bundles exclude the development preview
+        run: |
+          for build in .output/chrome-mv3 .output/firefox-mv2; do
+            test -f "$build/manifest.json"
+            if grep -rlF --include='*.js' 'arcade-dev-season-preview' "$build"; then
+              echo "::error::Season preview found in $build"
+              exit 1
+            else
+              test "$?" -eq 1
+            fi
+          done
 
       - name: Audit Chrome Web Store permissions
         run: node scripts/audit-chrome-permissions.mjs
