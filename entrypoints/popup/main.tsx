@@ -859,7 +859,8 @@ if (
                 textPrimaryInput?.value || DEFAULT_CUSTOM_THEME.textPrimary,
               textSecondary:
                 textSecondaryInput?.value || DEFAULT_CUSTOM_THEME.textSecondary,
-              textMuted: textMutedInput?.value || DEFAULT_CUSTOM_THEME.textMuted,
+              textMuted:
+                textMutedInput?.value || DEFAULT_CUSTOM_THEME.textMuted,
             });
 
             await customThemeStorage.setValue(nextPalette);

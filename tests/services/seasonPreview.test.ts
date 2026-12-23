@@ -15,12 +15,20 @@ it("switches six development scenarios in one popup without touching Hub or acco
   vi.stubGlobal("fetch", network);
   const before = await fakeBrowser.storage.local.get(null);
   const markup = readFileSync("entrypoints/popup/index.html", "utf8");
-  document.body.innerHTML = new DOMParser().parseFromString(markup, "text/html").body.innerHTML;
+  document.body.innerHTML = new DOMParser().parseFromString(
+    markup,
+    "text/html",
+  ).body.innerHTML;
   await mountSeasonPreview("invalid");
-  const selector = document.querySelector<HTMLSelectElement>("#arcade-dev-season-preview select");
-  const history = document.querySelector<HTMLInputElement>("#arcade-dev-season-preview input");
+  const selector = document.querySelector<HTMLSelectElement>(
+    "#arcade-dev-season-preview select",
+  );
+  const history = document.querySelector<HTMLInputElement>(
+    "#arcade-dev-season-preview input",
+  );
   const panel = document.getElementById("popup-arcade-season-panel");
-  if (!selector || !history || !panel) throw new Error("Missing preview controls");
+  if (!selector || !history || !panel)
+    throw new Error("Missing preview controls");
   expect(selector.value).toBe("2026");
   expect(selector.options.length).toBe(6);
   for (const [scenario, points, hidden] of [
@@ -37,7 +45,8 @@ it("switches six development scenarios in one popup without touching Hub or acco
     await vi.waitFor(() => expect(selector.disabled).toBe(false));
     expect(document.getElementById("arcade-points")?.textContent).toBe(points);
     expect(panel.hidden).toBe(hidden);
-    if (!hidden) expect(panel.textContent).toContain(scenario.replace("gap-", ""));
+    if (!hidden)
+      expect(panel.textContent).toContain(scenario.replace("gap-", ""));
   }
   history.checked = false;
   history.dispatchEvent(new Event("change"));

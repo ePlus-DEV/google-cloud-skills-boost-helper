@@ -1,8 +1,19 @@
 import type { ArcadeData, ArcadeSeasonMetadata } from "../types";
-import { defaultSeason, popupHistoryEnabled, popupSeason } from "../utils/popupSeason";
+import {
+  defaultSeason,
+  popupHistoryEnabled,
+  popupSeason,
+} from "../utils/popupSeason";
 import PopupUIService from "./popupUIService";
 
-const scenarios = ["2026", "gap-2026", "2027-s1", "gap-2027-s1", "2027-s2", "offline"];
+const scenarios = [
+  "2026",
+  "gap-2026",
+  "2027-s1",
+  "gap-2027-s1",
+  "2027-s2",
+  "offline",
+];
 const seasonIds = ["2026", "2027-s1", "2027-s2"];
 const samplePoints = [120, 31, 0];
 
@@ -46,11 +57,13 @@ export async function mountSeasonPreview(scenario = "2026"): Promise<void> {
   if (!root || !panel || !label) return;
 
   const controls = document.createElement("div");
-  controls.style.cssText = "position:relative;z-index:10;background:#201542;color:#fff;padding:10px;font:13px system-ui";
+  controls.style.cssText =
+    "position:relative;z-index:10;background:#201542;color:#fff;padding:10px;font:13px system-ui";
   controls.append("DEV · ");
   const selector = document.createElement("select");
   selector.setAttribute("aria-label", "DEV · Arcade season");
-  selector.style.cssText = "background:#39266c;color:white;border:1px solid #a78bfa;border-radius:6px;padding:4px";
+  selector.style.cssText =
+    "background:#39266c;color:white;border:1px solid #a78bfa;border-radius:6px;padding:4px";
   for (const name of scenarios) {
     const option = document.createElement("option");
     option.value = name;
@@ -69,14 +82,20 @@ export async function mountSeasonPreview(scenario = "2026"): Promise<void> {
   controls.id = "arcade-dev-season-preview";
   controls.append(selector, historyLabel, status);
   root.prepend(controls);
-  root.querySelectorAll("#account-switcher-btn, #copy-profile-url, #countdown-container, #milestones-section").forEach(element => element.remove());
+  root
+    .querySelectorAll(
+      "#account-switcher-btn, #copy-profile-url, #countdown-container, #milestones-section",
+    )
+    .forEach((element) => element.remove());
   panel.querySelector("a")?.removeAttribute("href");
 
   const renderer = {
     ...PopupUIService,
     // Fixtures contain final totals. Avoid Firebase initialization and live account lookups.
-    resolveScoreBonus: () => Promise.resolve({ hasSeasonRules: false, facilitatorBonus: 0 }),
-    getArcadeMilestones: () => Promise.resolve([{ points: 50, league: "2026 league" }]),
+    resolveScoreBonus: () =>
+      Promise.resolve({ hasSeasonRules: false, facilitatorBonus: 0 }),
+    getArcadeMilestones: () =>
+      Promise.resolve([{ points: 50, league: "2026 league" }]),
     updateMilestoneSection: () => Promise.resolve(),
     startFacilitatorCountdown: () => Promise.resolve(),
   };
@@ -87,11 +106,13 @@ export async function mountSeasonPreview(scenario = "2026"): Promise<void> {
     if (selector.disabled) return;
     selector.disabled = true;
     history.disabled = true;
-    buttons.forEach(button => { button.disabled = true; });
+    buttons.forEach((button) => {
+      button.disabled = true;
+    });
     try {
       const registry = previewRegistry(selector.value);
       const current = defaultSeason(registry);
-      const season = registry.find(item => item.id === current?.id);
+      const season = registry.find((item) => item.id === current?.id);
       panel.hidden = true;
       label.textContent = "";
       renderer.showErrorState();
@@ -110,14 +131,19 @@ export async function mountSeasonPreview(scenario = "2026"): Promise<void> {
       };
       await renderer.updateMainUI(data);
       const latest = popupSeason(registry);
-      if (latest && await popupHistoryEnabled(() => Promise.resolve(history.checked))) {
+      if (
+        latest &&
+        (await popupHistoryEnabled(() => Promise.resolve(history.checked)))
+      ) {
         label.textContent = `Automatic · ${latest.name}`;
         panel.hidden = false;
       }
     } finally {
       selector.disabled = false;
       history.disabled = false;
-      buttons.forEach(button => { button.disabled = false; });
+      buttons.forEach((button) => {
+        button.disabled = false;
+      });
     }
   };
 
@@ -130,6 +156,6 @@ export async function mountSeasonPreview(scenario = "2026"): Promise<void> {
   }
   selector.addEventListener("change", requestPreview);
   history.addEventListener("change", requestPreview);
-  buttons.forEach(button => button.addEventListener("click", requestPreview));
+  buttons.forEach((button) => button.addEventListener("click", requestPreview));
   await renderScenario();
 }
