@@ -502,23 +502,27 @@ const PopupService = {
    * @param isCurrentRefresh - Check whether to refresh the visible badge.
    * @returns Resolves after persistence and any badge refresh.
    */
-  async persistDefaultScore(targetAccountId: string | null, refreshedData: ArcadeData, isCurrentRefresh: () => boolean): Promise<void> {
+  async persistDefaultScore(
+    targetAccountId: string | null,
+    refreshedData: ArcadeData,
+    isCurrentRefresh: () => boolean,
+  ): Promise<void> {
     if (!targetAccountId) {
       await StorageService.saveArcadeData(refreshedData);
       return;
     }
-          // Persist specifically to the account that initiated the fetch to prevent
-          // cross-account corruption if the user switched accounts mid-request.
-          await AccountService.updateAccountArcadeData(
-            targetAccountId,
-            refreshedData,
-          );
-          if (isCurrentRefresh()) {
-            if (this.currentAccount) {
-              this.currentAccount.arcadeData = refreshedData;
-            }
-            await StorageService.refreshBadgeForActiveAccount();
-          }
+    // Persist specifically to the account that initiated the fetch to prevent
+    // cross-account corruption if the user switched accounts mid-request.
+    await AccountService.updateAccountArcadeData(
+      targetAccountId,
+      refreshedData,
+    );
+    if (isCurrentRefresh()) {
+      if (this.currentAccount) {
+        this.currentAccount.arcadeData = refreshedData;
+      }
+      await StorageService.refreshBadgeForActiveAccount();
+    }
   },
 
   /**
@@ -527,16 +531,15 @@ const PopupService = {
    * @returns Resolves when the popup is updated.
    */
   async renderRefreshedScore(refreshedData: ArcadeData): Promise<void> {
-          const displayName = this.currentAccount
-            ? this.createAccountDisplayText(this.currentAccount)
-            : undefined;
-          await PopupUIService.updateMainUI(
-            refreshedData,
-            Boolean(this.currentAccount?.facilitatorProgram),
-            displayName,
-          );
-          BadgeService.renderBadges(refreshedData.badges || []);
-
+    const displayName = this.currentAccount
+      ? this.createAccountDisplayText(this.currentAccount)
+      : undefined;
+    await PopupUIService.updateMainUI(
+      refreshedData,
+      Boolean(this.currentAccount?.facilitatorProgram),
+      displayName,
+    );
+    BadgeService.renderBadges(refreshedData.badges || []);
   },
 
   /**
@@ -607,7 +610,11 @@ const PopupService = {
 
         await saveArcadeSeasonSnapshot(requestProfileUrl, refreshedData);
         if (!requestedSeason) {
-          await this.persistDefaultScore(targetAccountId, refreshedData, isCurrentRefresh);
+          await this.persistDefaultScore(
+            targetAccountId,
+            refreshedData,
+            isCurrentRefresh,
+          );
         }
         if (isCurrentRefresh()) await this.renderRefreshedScore(refreshedData);
       } else if (isSameActiveAccount) {

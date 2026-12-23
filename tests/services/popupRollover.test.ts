@@ -87,8 +87,12 @@ it("one popup follows 2026 → gap → S1 → gap → S2 without leaking scores,
     lastUsed: "2026-12-20",
     facilitatorProgram: true,
   };
-  vi.spyOn(UI, "startFacilitatorCountdown").mockImplementation(() => Promise.resolve());
-  vi.spyOn(UI, "updateMilestoneSection").mockImplementation(() => Promise.resolve());
+  vi.spyOn(UI, "startFacilitatorCountdown").mockImplementation(() =>
+    Promise.resolve(),
+  );
+  vi.spyOn(UI, "updateMilestoneSection").mockImplementation(() =>
+    Promise.resolve(),
+  );
   vi.spyOn(UI, "updateMilestoneData").mockImplementation(() => undefined);
   const legacy = vi
     .spyOn(UI, "getArcadeMilestones")
@@ -109,14 +113,17 @@ it("one popup follows 2026 → gap → S1 → gap → S2 without leaking scores,
     }));
   vi.stubGlobal(
     "fetch",
-    vi.fn(() => Promise.resolve({
-      ok: true,
-      json: () => Promise.resolve({
-        defaultSeasonId: ids[index],
-        activeSeasonId: gap ? null : ids[index],
-        seasons: seasons(),
+    vi.fn(() =>
+      Promise.resolve({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            defaultSeasonId: ids[index],
+            activeSeasonId: gap ? null : ids[index],
+            seasons: seasons(),
+          }),
       }),
-    })),
+    ),
   );
   /**
    * Build a Hub score for the simulated season.

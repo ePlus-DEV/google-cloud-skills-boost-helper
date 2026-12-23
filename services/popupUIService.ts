@@ -745,7 +745,10 @@ const PopupUIService = {
    * @param includeFacilitator - Account participation setting.
    * @returns Rule availability and bonus to add locally.
    */
-  async resolveScoreBonus(data: ArcadeData, includeFacilitator: boolean): Promise<{hasSeasonRules: boolean; facilitatorBonus: number}> {
+  async resolveScoreBonus(
+    data: ArcadeData,
+    includeFacilitator: boolean,
+  ): Promise<{ hasSeasonRules: boolean; facilitatorBonus: number }> {
     const { faciCounts } = data;
     // Check Firebase config - is Facilitator program globally enabled?
     const defaultFacilitatorEnabled =
@@ -814,7 +817,10 @@ const PopupUIService = {
       specialPoints = 0,
     } = arcadePoints || {};
 
-    const { hasSeasonRules, facilitatorBonus } = await this.resolveScoreBonus(data, includeFacilitator);
+    const { hasSeasonRules, facilitatorBonus } = await this.resolveScoreBonus(
+      data,
+      includeFacilitator,
+    );
     // Add bonus points to total
     const finalTotalPoints = totalPoints + facilitatorBonus;
 
