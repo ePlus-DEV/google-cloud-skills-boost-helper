@@ -496,6 +496,50 @@ const PopupService = {
    * Refresh arcade data
    */
   /**
+   * Persist a default-season refresh for its original account.
+   * @param targetAccountId - Original account or null for standalone storage.
+   * @param refreshedData - Validated score snapshot.
+   * @param isCurrentRefresh - Check whether to refresh the visible badge.
+   * @returns Resolves after persistence and any badge refresh.
+   */
+  async persistDefaultScore(targetAccountId: string | null, refreshedData: ArcadeData, isCurrentRefresh: () => boolean): Promise<void> {
+    if (!targetAccountId) {
+      await StorageService.saveArcadeData(refreshedData);
+      return;
+    }
+          // Persist specifically to the account that initiated the fetch to prevent
+          // cross-account corruption if the user switched accounts mid-request.
+          await AccountService.updateAccountArcadeData(
+            targetAccountId,
+            refreshedData,
+          );
+          if (isCurrentRefresh()) {
+            if (this.currentAccount) {
+              this.currentAccount.arcadeData = refreshedData;
+            }
+            await StorageService.refreshBadgeForActiveAccount();
+          }
+  },
+
+  /**
+   * Update the visible score and badges.
+   * @param refreshedData - Season-verified score.
+   * @returns Resolves when the popup is updated.
+   */
+  async renderRefreshedScore(refreshedData: ArcadeData): Promise<void> {
+          const displayName = this.currentAccount
+            ? this.createAccountDisplayText(this.currentAccount)
+            : undefined;
+          await PopupUIService.updateMainUI(
+            refreshedData,
+            Boolean(this.currentAccount?.facilitatorProgram),
+            displayName,
+          );
+          BadgeService.renderBadges(refreshedData.badges || []);
+
+  },
+
+  /**
    * Refresh arcade data for the account active when the request started.
    */
   async refreshData(): Promise<void> {
@@ -506,6 +550,11 @@ const PopupService = {
     const targetAccountId = this.currentAccount?.id ?? null;
     const requestProfileUrl = this.profileUrl;
     const refreshVersion = ++this.seasonRefreshVersion;
+    /** @returns Whether this request still belongs to the visible account and season. */
+    const isCurrentRefresh = () =>
+      (this.currentAccount?.id ?? null) === targetAccountId &&
+      this.profileUrl === requestProfileUrl &&
+      this.seasonRefreshVersion === refreshVersion;
     const requestedSeason = await selectedArcadeSeason();
     if (!requestedSeason) await this.initializeSeasonStatus();
     const registry = this.registry;
@@ -545,10 +594,7 @@ const PopupService = {
       );
       const expected =
         requestedSeason || defaultSeason((await registry) ?? [])?.id;
-      const isSameActiveAccount =
-        (this.currentAccount?.id ?? null) === targetAccountId &&
-        this.profileUrl === requestProfileUrl &&
-        this.seasonRefreshVersion === refreshVersion;
+      const isSameActiveAccount = isCurrentRefresh();
 
       if (
         arcadeData &&
@@ -560,45 +606,16 @@ const PopupService = {
         };
 
         await saveArcadeSeasonSnapshot(requestProfileUrl, refreshedData);
-        if (requestedSeason) {
-          // Pinned historical scores live separately; never overwrite the active default account snapshot.
-        } else if (targetAccountId) {
-          // Persist specifically to the account that initiated the fetch to prevent
-          // cross-account corruption if the user switched accounts mid-request.
-          await AccountService.updateAccountArcadeData(
-            targetAccountId,
-            refreshedData,
-          );
-          if (isSameActiveAccount) {
-            if (this.currentAccount) {
-              this.currentAccount.arcadeData = refreshedData;
-            }
-            await StorageService.refreshBadgeForActiveAccount();
-          }
-        } else {
-          await StorageService.saveArcadeData(refreshedData);
+        if (!requestedSeason) {
+          await this.persistDefaultScore(targetAccountId, refreshedData, isCurrentRefresh);
         }
-
-        if (isSameActiveAccount) {
-          const displayName = this.currentAccount
-            ? this.createAccountDisplayText(this.currentAccount)
-            : undefined;
-          await PopupUIService.updateMainUI(
-            refreshedData,
-            Boolean(this.currentAccount?.facilitatorProgram),
-            displayName,
-          );
-          BadgeService.renderBadges(refreshedData.badges || []);
-        }
+        if (isCurrentRefresh()) await this.renderRefreshedScore(refreshedData);
       } else if (isSameActiveAccount) {
         await restoreCachedSnapshotFallback();
       }
     } catch (error) {
       console.debug("Failed to refresh arcade data:", error);
-      const isSameActiveAccount =
-        (this.currentAccount?.id ?? null) === targetAccountId &&
-        this.profileUrl === requestProfileUrl &&
-        this.seasonRefreshVersion === refreshVersion;
+      const isSameActiveAccount = isCurrentRefresh();
       if (isSameActiveAccount) {
         await restoreCachedSnapshotFallback().catch((restoreError) => {
           console.debug("Failed to restore cached arcade data:", restoreError);

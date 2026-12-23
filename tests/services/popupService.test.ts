@@ -85,9 +85,9 @@ vi.mock("../../services/runtimeMessage", () => ({
 
 vi.mock("../../utils/arcadeSeasonStorage", () => ({
   selectedArcadeSeason: vi.fn().mockResolvedValue(""),
-  setSelectedArcadeSeason: vi.fn().mockResolvedValue(undefined),
+  setSelectedArcadeSeason: vi.fn(() => Promise.resolve()),
   loadArcadeSeasonSnapshot: vi.fn().mockResolvedValue(null),
-  saveArcadeSeasonSnapshot: vi.fn().mockResolvedValue(undefined),
+  saveArcadeSeasonSnapshot: vi.fn(() => Promise.resolve()),
   belongsToSeason: (data: ArcadeData, id: string) =>
     !id || (data.season?.id ?? "2026") === id,
   getQueryableArcadeSeasons: vi

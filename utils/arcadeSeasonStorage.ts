@@ -15,19 +15,46 @@ export type ArcadeSeasonOption = {
 export async function selectedArcadeSeason(): Promise<string> {
   return (await storage.getItem<string>(SEASON_KEY)) || "";
 }
+
+/**
+ * Store the selected season or restore automatic selection.
+ * @param season - Season ID or an empty string for automatic selection.
+ * @returns Resolves after saving the choice.
+ */
 export async function setSelectedArcadeSeason(season: string): Promise<void> {
   await storage.setItem(SEASON_KEY, season);
 }
+
+/**
+ * Build an isolated cache key.
+ * @param profileUrl - Public profile URL.
+ * @param season - Season ID.
+ * @returns Local storage key.
+ */
 function seasonSnapshotKey(
   profileUrl: string,
   season: string,
 ): `local:${string}` {
   return `${SNAPSHOT_PREFIX}:${encodeURIComponent(profileUrl.toLowerCase())}:${encodeURIComponent(season)}` as `local:${string}`;
 }
+
+/**
+ * Check season ownership, treating untagged legacy scores as 2026.
+ * @param data - Score to check.
+ * @param season - Required season or empty for unrestricted lookup.
+ * @returns Whether the score is eligible.
+ */
 export function belongsToSeason(data: ArcadeData, season: string): boolean {
   if (!season) return true;
   return data.season?.id === season || (!data.season?.id && season === "2026");
 }
+
+/**
+ * Read a cached score for one profile and season.
+ * @param profileUrl - Public profile URL.
+ * @param season - Required season ID.
+ * @returns Matching snapshot or null.
+ */
 export async function loadArcadeSeasonSnapshot(
   profileUrl: string,
   season: string,
@@ -38,6 +65,13 @@ export async function loadArcadeSeasonSnapshot(
   );
   return data && belongsToSeason(data, season) ? data : null;
 }
+
+/**
+ * Cache a score separately from other seasons.
+ * @param profileUrl - Public profile URL.
+ * @param data - Score with optional legacy season metadata.
+ * @returns Resolves after storage or when the profile is absent.
+ */
 export async function saveArcadeSeasonSnapshot(
   profileUrl: string,
   data: ArcadeData,
@@ -46,6 +80,12 @@ export async function saveArcadeSeasonSnapshot(
   const season = data.season?.id || "2026";
   await storage.setItem(seasonSnapshotKey(profileUrl, season), data);
 }
+
+/**
+ * Read the Hub registry and identify the default season.
+ * @returns Valid registry entries or an empty list when unavailable in configuration.
+ * @throws When the registry request or response decoding fails.
+ */
 export async function getQueryableArcadeSeasons(): Promise<
   ArcadeSeasonOption[]
 > {

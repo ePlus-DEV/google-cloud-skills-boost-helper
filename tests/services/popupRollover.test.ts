@@ -12,7 +12,7 @@ import {
 const hub = vi.hoisted(() => ({
   score: vi.fn(),
   save: vi.fn(),
-  history: vi.fn(async () => true),
+  history: vi.fn(() => Promise.resolve(true)),
 }));
 vi.mock("../../services/arcadeApiService", () => ({
   default: { fetchArcadeData: hub.score },
@@ -30,12 +30,33 @@ vi.mock("../../services/firebaseService", () => ({
   default: {
     isInitialized: () => true,
     historyFlag: hub.history,
-    getBooleanParam: async () => true,
+    getBooleanParam: () => Promise.resolve(true),
   },
 }));
 vi.mock("../../services/badgeService", () => ({
   default: { renderBadges: vi.fn() },
 }));
+
+/**
+ * Find a required popup fixture element.
+ * @param id - Element identifier.
+ * @returns Matching popup element.
+ * @throws When the fixture lacks the element.
+ */
+function requirePopupElement(id: string): HTMLElement {
+  const element = document.getElementById(id);
+  if (!element) throw new Error(`Missing popup element: ${id}`);
+  return element;
+}
+
+/**
+ * Read the rendered popup label.
+ * @param id - Label identifier.
+ * @returns Trimmed label text.
+ */
+function readPopupText(id: string): string {
+  return requirePopupElement(id).textContent.trim();
+}
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -55,8 +76,7 @@ it("one popup follows 2026 → gap → S1 → gap → S2 without leaking scores,
     html,
     "text/html",
   ).body.innerHTML;
-  const panel = document.getElementById("popup-arcade-season-panel")!;
-  const text = (id: string) => document.getElementById(id)!.textContent?.trim();
+  const panel = requirePopupElement("popup-arcade-season-panel");
   const url = "https://www.skills.google/public_profiles/test-rollover";
   Popup.profileUrl = url;
   Popup.currentAccount = {
@@ -67,15 +87,16 @@ it("one popup follows 2026 → gap → S1 → gap → S2 without leaking scores,
     lastUsed: "2026-12-20",
     facilitatorProgram: true,
   };
-  vi.spyOn(UI, "startFacilitatorCountdown").mockResolvedValue(undefined);
-  vi.spyOn(UI, "updateMilestoneSection").mockResolvedValue(undefined);
-  vi.spyOn(UI, "updateMilestoneData").mockImplementation(() => {});
+  vi.spyOn(UI, "startFacilitatorCountdown").mockImplementation(() => Promise.resolve());
+  vi.spyOn(UI, "updateMilestoneSection").mockImplementation(() => Promise.resolve());
+  vi.spyOn(UI, "updateMilestoneData").mockImplementation(() => undefined);
   const legacy = vi
     .spyOn(UI, "getArcadeMilestones")
     .mockResolvedValue([{ points: 50, league: "Legacy league" }]);
   const ids = ["2026", "2027-s1", "2027-s2"];
   let index = 0;
   let gap = false;
+  /** @returns Registry entries at the simulated transition. */
   const seasons = () =>
     ids.map((id, i) => ({
       id,
@@ -88,15 +109,20 @@ it("one popup follows 2026 → gap → S1 → gap → S2 without leaking scores,
     }));
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => ({
+    vi.fn(() => Promise.resolve({
       ok: true,
-      json: async () => ({
+      json: () => Promise.resolve({
         defaultSeasonId: ids[index],
         activeSeasonId: gap ? null : ids[index],
         seasons: seasons(),
       }),
     })),
   );
+  /**
+   * Build a Hub score for the simulated season.
+   * @param i - Season index.
+   * @returns Score response fixture.
+   */
   const result = (i: number) => ({
     season: seasons()[i],
     arcadePoints: { totalPoints: [110, 31, 0][i] },
@@ -104,54 +130,55 @@ it("one popup follows 2026 → gap → S1 → gap → S2 without leaking scores,
     badges: [],
     userDetails: { userName: "A" },
   });
-  hub.score.mockImplementation(async () => result(index));
+  hub.score.mockImplementation(() => Promise.resolve(result(index)));
   await setSelectedArcadeSeason("2026");
   await Popup.initializeSeasonStatus();
   expect(await selectedArcadeSeason()).toBe("");
   await Popup.refreshData();
-  expect(text("arcade-points")).toBe("120");
-  expect(text("current-level")).toContain("Legacy league");
+  expect(readPopupText("arcade-points")).toBe("120");
+  expect(readPopupText("current-level")).toContain("Legacy league");
   expect(panel.hidden).toBe(true);
   gap = true;
   await Popup.refreshData();
-  expect(text("arcade-points")).toBe("120");
+  expect(readPopupText("arcade-points")).toBe("120");
   expect(panel.hidden).toBe(true);
   const calls = legacy.mock.calls.length;
   index = 1;
   gap = false;
   await Popup.initializeSeasonStatus();
   expect(
-    await Popup.validSnapshot(url, Popup.currentAccount?.arcadeData),
+    await Popup.validSnapshot(url, Popup.currentAccount.arcadeData),
   ).toBeNull();
   await Popup.refreshData();
-  expect(text("arcade-points")).toBe("31");
-  expect(text("current-level")).toContain("S1 league");
+  expect(readPopupText("arcade-points")).toBe("31");
+  expect(readPopupText("current-level")).toContain("S1 league");
   expect(panel.hidden).toBe(false);
-  expect(text("popup-arcade-season-current")).toContain("2027-s1");
+  expect(readPopupText("popup-arcade-season-current")).toContain("2027-s1");
   gap = true;
   await Popup.refreshData();
-  expect(text("arcade-points")).toBe("31");
+  expect(readPopupText("arcade-points")).toBe("31");
   index = 2;
   gap = false;
   const saves = hub.save.mock.calls.length;
   hub.score.mockResolvedValueOnce(result(1));
   await Popup.refreshData();
   expect(hub.save).toHaveBeenCalledTimes(saves);
-  expect(text("current-level")).not.toContain("S1 league");
+  expect(readPopupText("current-level")).not.toContain("S1 league");
   expect(await loadArcadeSeasonSnapshot(url, "2027-s2")).toBeNull();
   await Popup.refreshData();
-  expect(text("popup-arcade-season-current")).toContain("2027-s2");
-  expect(text("arcade-points")).toBe("0");
-  expect(text("current-level")).toContain("Tiers pending");
+  expect(readPopupText("popup-arcade-season-current")).toContain("2027-s2");
+  expect(readPopupText("arcade-points")).toBe("0");
+  expect(readPopupText("current-level")).toContain("Tiers pending");
   expect(legacy).toHaveBeenCalledTimes(calls);
-  expect(hub.score).toHaveBeenLastCalledWith(url, undefined);
+  expect(hub.score.mock.calls.at(-1)?.[0]).toBe(url);
+  expect(hub.score.mock.calls.at(-1)?.[1]).toBeUndefined();
   for (const [i, id] of ids.entries()) {
     const snapshot = await loadArcadeSeasonSnapshot(url, id);
     expect(snapshot?.arcadePoints?.totalPoints).toBe([110, 31, 0][i]);
-    expect(await loadArcadeSeasonSnapshot(url + "-B", id)).toBeNull();
+    expect(await loadArcadeSeasonSnapshot(`${url}-B`, id)).toBeNull();
   }
   hub.history.mockResolvedValue(false);
   await Popup.refreshData();
   expect(panel.hidden).toBe(true);
-  expect(text("arcade-points")).toBe("0");
+  expect(readPopupText("arcade-points")).toBe("0");
 });

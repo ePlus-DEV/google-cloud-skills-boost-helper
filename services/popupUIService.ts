@@ -740,31 +740,13 @@ const PopupUIService = {
   },
 
   /**
-   * Update main UI with arcade data.
-   *
-   * Note: includeFacilitator parameter from caller indicates account setting.
-   * We additionally check Firebase Remote Config for global program availability.
-   *
-   * @param data - Normalized Arcade API or cached snapshot payload.
-   * @param includeFacilitator - Whether the active account participates in Facilitator.
-   * @param displayNameOverride - Optional account nickname/label taking priority over userName.
+   * Resolve season eligibility and the facilitator bonus missing from the API total.
+   * @param data - Season score and facilitator counts.
+   * @param includeFacilitator - Account participation setting.
+   * @returns Rule availability and bonus to add locally.
    */
-  async updateMainUI(
-    data: ArcadeData,
-    includeFacilitator = false,
-    displayNameOverride?: string,
-  ): Promise<void> {
-    const { userDetails, arcadePoints, lastUpdated, faciCounts } = data;
-    const userInfo = this.normalizeUserInfo(userDetails);
-    const { userName, league, points, profileImage } = userInfo;
-    const {
-      totalPoints = 0,
-      gamePoints = 0,
-      triviaPoints = 0,
-      skillPoints = 0,
-      specialPoints = 0,
-    } = arcadePoints || {};
-
+  async resolveScoreBonus(data: ArcadeData, includeFacilitator: boolean): Promise<{hasSeasonRules: boolean; facilitatorBonus: number}> {
+    const { faciCounts } = data;
     // Check Firebase config - is Facilitator program globally enabled?
     const defaultFacilitatorEnabled =
       import.meta.env.WXT_COUNTDOWN_ENABLED_FACILITATOR !== "false";
@@ -803,6 +785,36 @@ const PopupUIService = {
       `📊 Facilitator Bonus Calculation: account=${includeFacilitator}, global=${facilitatorGloballyEnabled}, bonus=${facilitatorBonus}`,
     );
 
+    return { hasSeasonRules, facilitatorBonus };
+  },
+
+  /**
+   * Update main UI with arcade data.
+   *
+   * Note: includeFacilitator parameter from caller indicates account setting.
+   * We additionally check Firebase Remote Config for global program availability.
+   *
+   * @param data - Normalized Arcade API or cached snapshot payload.
+   * @param includeFacilitator - Whether the active account participates in Facilitator.
+   * @param displayNameOverride - Optional account nickname/label taking priority over userName.
+   */
+  async updateMainUI(
+    data: ArcadeData,
+    includeFacilitator = false,
+    displayNameOverride?: string,
+  ): Promise<void> {
+    const { userDetails, arcadePoints, lastUpdated, faciCounts } = data;
+    const userInfo = this.normalizeUserInfo(userDetails);
+    const { userName, league, points, profileImage } = userInfo;
+    const {
+      totalPoints = 0,
+      gamePoints = 0,
+      triviaPoints = 0,
+      skillPoints = 0,
+      specialPoints = 0,
+    } = arcadePoints || {};
+
+    const { hasSeasonRules, facilitatorBonus } = await this.resolveScoreBonus(data, includeFacilitator);
     // Add bonus points to total
     const finalTotalPoints = totalPoints + facilitatorBonus;
 
