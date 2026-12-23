@@ -791,3 +791,9 @@ This keeps **current state** and **future state** from drifting into the same do
 **Known limitations:** Google Skills can change its modal or use closed Shadow Roots;
 in those cases the extension fails safely, allowing manual entry. Unpublished or
 expired codes are not suggested. Preview/release requires Google Skills manual QA.
+
+## Development popup season preview
+
+Only a development server in development mode with `WXT_ARCADE_SEASON_MOCK=true` in .env.local loads services/seasonPreview.ts. Restart `yarn dev` after changing the flag. Production and unset/false flags use normal popup startup. Set `WXT_ARCADE_SEASON_SCENARIO` to 2026 (default), gap-2026, 2027-s1, gap-2027-s1, 2027-s2 or offline. Switch in the DEV bar without rebuilding. Reopening resets the scenario. History simulates the combined remote switches.
+
+The preview bypasses account initialization, Hub requests and score persistence. It uses the shared season selectors and popup renderer with fixed totals of 120, 31 and 0. Gaps retain the previous season. Offline shows the unverified-score error state. The preview does not simulate actual network failures, account migrations, bonus calculation or persistent cache writes. Use tests/services/popupRollover.test.ts for refresh and snapshot integration coverage.

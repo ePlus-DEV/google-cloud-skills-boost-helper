@@ -692,198 +692,212 @@ document.addEventListener("keydown", async (e: KeyboardEvent) => {
   console.error("Failed to initialize popup theme:", error);
 });
 
-// Bind copy handler immediately so first click always works.
-setupCopyProfileButton();
-
-// Initialize the popup when the script loads
-// Patch and load compact state BEFORE initialize() so all UI calls respect compact mode
-patchPopupUIServiceForCompact();
-compactModeStorage.getValue().then((isCompact) => {
-  compactModeActive = isCompact;
-});
-
-PopupService.initialize().then(async () => {
-  // Apply i18n translations
+// Keep the simulator out of production bundles and bypass account startup in preview.
+if (
+  import.meta.env.DEV &&
+  import.meta.env.MODE === "development" &&
+  import.meta.env.WXT_ARCADE_SEASON_MOCK === "true"
+) {
   localizeElements();
+  import("../../services/seasonPreview")
+    .then(({ mountSeasonPreview }) =>
+      mountSeasonPreview(import.meta.env.WXT_ARCADE_SEASON_SCENARIO),
+    )
+    .catch((error) => console.error("Season preview failed", error));
+} else {
+  // Bind copy handler immediately so first click always works.
+  setupCopyProfileButton();
 
-  // Ensure compact flag is loaded (may already be set above, but await to be safe)
-  compactModeActive = await compactModeStorage.getValue();
-
-  // Restore compact UI after all initialization
-  if (compactModeActive) {
-    await applyCompactMode(true);
-  }
-
-  // Initialize milestones section and countdown with Firebase Remote Config
-  PopupUIService.updateMilestoneSection().then(async () => {
-    // Start Firebase-powered countdown (patched to respect compact mode)
-    try {
-      await PopupUIService.startFacilitatorCountdown();
-    } catch (err) {
-      console.error("popup: failed to start facilitator countdown:", err);
-    }
-    // Add copy button event listener after initialization
-    setTimeout(() => {
-      setupCopyProfileButton();
-
-      // Theme modal event listeners
-      const themeToggleBtn = document.querySelector(
-        ".theme-toggle-button",
-      ) as HTMLButtonElement;
-      const closeModalBtn = document.getElementById("close-theme-modal");
-      const themeOptions = document.querySelectorAll(".theme-option");
-      const applyCustomThemeButton = document.getElementById(
-        "apply-custom-theme",
-      ) as HTMLButtonElement | null;
-      const resetCustomThemeButton = document.getElementById(
-        "reset-custom-theme",
-      ) as HTMLButtonElement | null;
-      const openThemeStudioButton = document.getElementById(
-        "open-theme-studio",
-      ) as HTMLButtonElement | null;
-      const openThemeStudioFooterButton = document.getElementById(
-        "open-theme-studio-footer",
-      ) as HTMLButtonElement | null;
-      const customPaletteSection = document.getElementById(
-        "custom-palette-section",
-      ) as HTMLElement | null;
-      const themeModalFooter = document.getElementById(
-        "theme-modal-footer",
-      ) as HTMLElement | null;
-
-      /** Show/hide custom palette section based on selected theme */
-      function updateCustomPaletteVisibility(theme: Theme) {
-        if (theme === "custom") {
-          customPaletteSection?.classList.remove("hidden");
-          themeModalFooter?.classList.add("hidden");
-        } else {
-          customPaletteSection?.classList.add("hidden");
-          themeModalFooter?.classList.remove("hidden");
-        }
-      }
-
-      // Open theme modal
-      if (themeToggleBtn) {
-        themeToggleBtn.addEventListener("click", () => {
-          openThemeModal();
-        });
-      }
-
-      // Close theme modal
-      if (closeModalBtn) {
-        closeModalBtn.addEventListener("click", () => {
-          closeThemeModal();
-        });
-      }
-
-      // Close modal when clicking outside
-      const themeModal = document.getElementById("theme-modal");
-      if (themeModal) {
-        themeModal.addEventListener("click", (e) => {
-          if (e.target === themeModal) {
-            closeThemeModal();
-          }
-        });
-      }
-
-      // Apply theme when option is clicked
-      themeOptions.forEach((option) => {
-        option.addEventListener("click", async () => {
-          const optionElement = option as HTMLElement;
-          const selectedTheme = optionElement.dataset.theme as Theme;
-          if (selectedTheme) {
-            await applyTheme(selectedTheme);
-            updateCustomPaletteVisibility(selectedTheme);
-
-            if (selectedTheme !== "custom") {
-              // Optional: close modal after selection
-              setTimeout(() => {
-                closeThemeModal();
-              }, 300);
-            }
-          }
-        });
-      });
-
-      if (applyCustomThemeButton) {
-        applyCustomThemeButton.addEventListener("click", async () => {
-          const startInput = document.getElementById(
-            "custom-theme-bg-start",
-          ) as HTMLInputElement | null;
-          const middleInput = document.getElementById(
-            "custom-theme-bg-middle",
-          ) as HTMLInputElement | null;
-          const endInput = document.getElementById(
-            "custom-theme-bg-end",
-          ) as HTMLInputElement | null;
-          const accentInput = document.getElementById(
-            "custom-theme-accent",
-          ) as HTMLInputElement | null;
-          const arcadePointsInput = document.getElementById(
-            "custom-theme-arcade-points",
-          ) as HTMLInputElement | null;
-          const textPrimaryInput = document.getElementById(
-            "custom-theme-text-primary",
-          ) as HTMLInputElement | null;
-          const textSecondaryInput = document.getElementById(
-            "custom-theme-text-secondary",
-          ) as HTMLInputElement | null;
-          const textMutedInput = document.getElementById(
-            "custom-theme-text-muted",
-          ) as HTMLInputElement | null;
-
-          const nextPalette = sanitizePalette({
-            backgroundStart:
-              startInput?.value || DEFAULT_CUSTOM_THEME.backgroundStart,
-            backgroundMiddle:
-              middleInput?.value || DEFAULT_CUSTOM_THEME.backgroundMiddle,
-            backgroundEnd:
-              endInput?.value || DEFAULT_CUSTOM_THEME.backgroundEnd,
-            accent: accentInput?.value || DEFAULT_CUSTOM_THEME.accent,
-            arcadePoints:
-              arcadePointsInput?.value || DEFAULT_CUSTOM_THEME.arcadePoints,
-            textPrimary:
-              textPrimaryInput?.value || DEFAULT_CUSTOM_THEME.textPrimary,
-            textSecondary:
-              textSecondaryInput?.value || DEFAULT_CUSTOM_THEME.textSecondary,
-            textMuted: textMutedInput?.value || DEFAULT_CUSTOM_THEME.textMuted,
-          });
-
-          await customThemeStorage.setValue(nextPalette);
-          applyCustomThemeVariables(nextPalette);
-          syncCustomThemeInputs(nextPalette);
-          await applyTheme("custom");
-        });
-      }
-
-      if (resetCustomThemeButton) {
-        resetCustomThemeButton.addEventListener("click", async () => {
-          const basePalette = await getResetPaletteFromBaseTheme();
-          await customThemeStorage.setValue(basePalette);
-          applyCustomThemeVariables(basePalette);
-          syncCustomThemeInputs(basePalette);
-          await applyTheme("custom");
-        });
-      }
-
-      if (openThemeStudioButton) {
-        openThemeStudioButton.addEventListener("click", () => {
-          const studioUrl = chrome.runtime.getURL("theme-studio.html");
-          window.open(studioUrl, "_blank");
-        });
-      }
-
-      if (openThemeStudioFooterButton) {
-        openThemeStudioFooterButton.addEventListener("click", () => {
-          const studioUrl = chrome.runtime.getURL("theme-studio.html");
-          window.open(studioUrl, "_blank");
-        });
-      }
-
-      // Compact mode toggle button
-      document
-        .getElementById("compact-toggle-btn")
-        ?.addEventListener("click", () => toggleCompactMode());
-    }, 0);
+  // Initialize the popup when the script loads
+  // Patch and load compact state BEFORE initialize() so all UI calls respect compact mode
+  patchPopupUIServiceForCompact();
+  compactModeStorage.getValue().then((isCompact) => {
+    compactModeActive = isCompact;
   });
-});
+
+  PopupService.initialize().then(async () => {
+    // Apply i18n translations
+    localizeElements();
+
+    // Ensure compact flag is loaded (may already be set above, but await to be safe)
+    compactModeActive = await compactModeStorage.getValue();
+
+    // Restore compact UI after all initialization
+    if (compactModeActive) {
+      await applyCompactMode(true);
+    }
+
+    // Initialize milestones section and countdown with Firebase Remote Config
+    PopupUIService.updateMilestoneSection().then(async () => {
+      // Start Firebase-powered countdown (patched to respect compact mode)
+      try {
+        await PopupUIService.startFacilitatorCountdown();
+      } catch (err) {
+        console.error("popup: failed to start facilitator countdown:", err);
+      }
+      // Add copy button event listener after initialization
+      setTimeout(() => {
+        setupCopyProfileButton();
+
+        // Theme modal event listeners
+        const themeToggleBtn = document.querySelector(
+          ".theme-toggle-button",
+        ) as HTMLButtonElement;
+        const closeModalBtn = document.getElementById("close-theme-modal");
+        const themeOptions = document.querySelectorAll(".theme-option");
+        const applyCustomThemeButton = document.getElementById(
+          "apply-custom-theme",
+        ) as HTMLButtonElement | null;
+        const resetCustomThemeButton = document.getElementById(
+          "reset-custom-theme",
+        ) as HTMLButtonElement | null;
+        const openThemeStudioButton = document.getElementById(
+          "open-theme-studio",
+        ) as HTMLButtonElement | null;
+        const openThemeStudioFooterButton = document.getElementById(
+          "open-theme-studio-footer",
+        ) as HTMLButtonElement | null;
+        const customPaletteSection = document.getElementById(
+          "custom-palette-section",
+        ) as HTMLElement | null;
+        const themeModalFooter = document.getElementById(
+          "theme-modal-footer",
+        ) as HTMLElement | null;
+
+        /** Show/hide custom palette section based on selected theme */
+        function updateCustomPaletteVisibility(theme: Theme) {
+          if (theme === "custom") {
+            customPaletteSection?.classList.remove("hidden");
+            themeModalFooter?.classList.add("hidden");
+          } else {
+            customPaletteSection?.classList.add("hidden");
+            themeModalFooter?.classList.remove("hidden");
+          }
+        }
+
+        // Open theme modal
+        if (themeToggleBtn) {
+          themeToggleBtn.addEventListener("click", () => {
+            openThemeModal();
+          });
+        }
+
+        // Close theme modal
+        if (closeModalBtn) {
+          closeModalBtn.addEventListener("click", () => {
+            closeThemeModal();
+          });
+        }
+
+        // Close modal when clicking outside
+        const themeModal = document.getElementById("theme-modal");
+        if (themeModal) {
+          themeModal.addEventListener("click", (e) => {
+            if (e.target === themeModal) {
+              closeThemeModal();
+            }
+          });
+        }
+
+        // Apply theme when option is clicked
+        themeOptions.forEach((option) => {
+          option.addEventListener("click", async () => {
+            const optionElement = option as HTMLElement;
+            const selectedTheme = optionElement.dataset.theme as Theme;
+            if (selectedTheme) {
+              await applyTheme(selectedTheme);
+              updateCustomPaletteVisibility(selectedTheme);
+
+              if (selectedTheme !== "custom") {
+                // Optional: close modal after selection
+                setTimeout(() => {
+                  closeThemeModal();
+                }, 300);
+              }
+            }
+          });
+        });
+
+        if (applyCustomThemeButton) {
+          applyCustomThemeButton.addEventListener("click", async () => {
+            const startInput = document.getElementById(
+              "custom-theme-bg-start",
+            ) as HTMLInputElement | null;
+            const middleInput = document.getElementById(
+              "custom-theme-bg-middle",
+            ) as HTMLInputElement | null;
+            const endInput = document.getElementById(
+              "custom-theme-bg-end",
+            ) as HTMLInputElement | null;
+            const accentInput = document.getElementById(
+              "custom-theme-accent",
+            ) as HTMLInputElement | null;
+            const arcadePointsInput = document.getElementById(
+              "custom-theme-arcade-points",
+            ) as HTMLInputElement | null;
+            const textPrimaryInput = document.getElementById(
+              "custom-theme-text-primary",
+            ) as HTMLInputElement | null;
+            const textSecondaryInput = document.getElementById(
+              "custom-theme-text-secondary",
+            ) as HTMLInputElement | null;
+            const textMutedInput = document.getElementById(
+              "custom-theme-text-muted",
+            ) as HTMLInputElement | null;
+
+            const nextPalette = sanitizePalette({
+              backgroundStart:
+                startInput?.value || DEFAULT_CUSTOM_THEME.backgroundStart,
+              backgroundMiddle:
+                middleInput?.value || DEFAULT_CUSTOM_THEME.backgroundMiddle,
+              backgroundEnd:
+                endInput?.value || DEFAULT_CUSTOM_THEME.backgroundEnd,
+              accent: accentInput?.value || DEFAULT_CUSTOM_THEME.accent,
+              arcadePoints:
+                arcadePointsInput?.value || DEFAULT_CUSTOM_THEME.arcadePoints,
+              textPrimary:
+                textPrimaryInput?.value || DEFAULT_CUSTOM_THEME.textPrimary,
+              textSecondary:
+                textSecondaryInput?.value || DEFAULT_CUSTOM_THEME.textSecondary,
+              textMuted: textMutedInput?.value || DEFAULT_CUSTOM_THEME.textMuted,
+            });
+
+            await customThemeStorage.setValue(nextPalette);
+            applyCustomThemeVariables(nextPalette);
+            syncCustomThemeInputs(nextPalette);
+            await applyTheme("custom");
+          });
+        }
+
+        if (resetCustomThemeButton) {
+          resetCustomThemeButton.addEventListener("click", async () => {
+            const basePalette = await getResetPaletteFromBaseTheme();
+            await customThemeStorage.setValue(basePalette);
+            applyCustomThemeVariables(basePalette);
+            syncCustomThemeInputs(basePalette);
+            await applyTheme("custom");
+          });
+        }
+
+        if (openThemeStudioButton) {
+          openThemeStudioButton.addEventListener("click", () => {
+            const studioUrl = chrome.runtime.getURL("theme-studio.html");
+            window.open(studioUrl, "_blank");
+          });
+        }
+
+        if (openThemeStudioFooterButton) {
+          openThemeStudioFooterButton.addEventListener("click", () => {
+            const studioUrl = chrome.runtime.getURL("theme-studio.html");
+            window.open(studioUrl, "_blank");
+          });
+        }
+
+        // Compact mode toggle button
+        document
+          .getElementById("compact-toggle-btn")
+          ?.addEventListener("click", () => toggleCompactMode());
+      }, 0);
+    });
+  });
+}
