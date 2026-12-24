@@ -106,3 +106,7 @@ jobs:
 
       - name: Audit Chrome Web Store permissions
         run: node scripts/audit-chrome-permissions.mjs
+
+      - name: Exercise isolated popup timeline in Chrome and Firefox
+        timeout-minutes: 2
+        run: node scripts/check-season-browsers.mjs
