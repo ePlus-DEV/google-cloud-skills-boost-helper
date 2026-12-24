@@ -121,7 +121,9 @@ for (const browserName of ["google-chrome", "firefox"]) {
   );
   try {
     await result.promise;
-    process.stdout.write(`${browserName} passed season transitions and recovery\n`);
+    process.stdout.write(
+      `${browserName} passed season transitions and recovery\n`,
+    );
   } finally {
     clearTimeout(timeout);
     child.kill();
