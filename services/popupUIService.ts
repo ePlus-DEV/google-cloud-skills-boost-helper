@@ -816,7 +816,11 @@ const PopupUIService = {
    * @param version - Render generation captured before the first await.
    * @returns Resolves after rendering or discarding an obsolete tier result.
    */
-  async renderSeasonLeague(data: ArcadeData, finalTotalPoints: number, version: number): Promise<void> {
+  async renderSeasonLeague(
+    data: ArcadeData,
+    finalTotalPoints: number,
+    version: number,
+  ): Promise<void> {
     // Update league info with bonus points included
     try {
       const scoped = seasonTiers(data.season);
