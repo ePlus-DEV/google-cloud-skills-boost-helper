@@ -1,3 +1,4 @@
+import { JSDOM } from "jsdom";
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -10,7 +11,16 @@ const modules = new Map();
 for (const path of ["services/seasonPreview", "services/popupUIService", "services/facilitatorService", "utils/popupSeason", "utils/arcadeSeason"]) {
   modules.set("/" + path, stripTypeScriptTypes(readFileSync(path + ".ts","utf8"), {mode:"transform"}));
 }
-const html = readFileSync("entrypoints/popup/index.html", "utf8").split("<body>")[1].split("</body>")[0].replace(/<script[^>]*><\/script>/g,"");
+const fixture = new JSDOM(readFileSync("entrypoints/popup/index.html","utf8"));
+const { document: popupDocument } = fixture.window;
+popupDocument.head.replaceChildren();
+popupDocument.querySelectorAll("script").forEach(element => element.remove());
+const runner = popupDocument.createElement("script");
+runner.type = "module";
+runner.src = "/timeline";
+popupDocument.body.append(runner);
+const html = fixture.serialize();
+fixture.window.close();
 
 /** Exercise the real popup DOM and renderer with a minimal browser localization adapter. */
 async function checkSeasonTimeline() {
@@ -34,14 +44,18 @@ async function checkSeasonTimeline() {
   if (!panel.hidden || document.getElementById("arcade-facilitator-points")) throw new Error("Unexpected history or live bonus");
 }
 
+modules.set("/timeline", `(${checkSeasonTimeline.toString()})()
+  .then(() => fetch("/pass"))
+  .catch(error => fetch("/fail",{method:"POST",body:String(error)}))`);
+
 for (const browserName of ["google-chrome", "firefox"]) {
   const result = Promise.withResolvers();
   const server = createServer((request,response) => {
     const path = request.url;
     if (path === "/") {
       response.setHeader("Content-Type","text/html; charset=utf-8");
-      response.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; img-src data:; style-src 'unsafe-inline'");
-      response.end('<!doctype html><body>' + html + '<script type="module">(' + checkSeasonTimeline.toString() + ')().then(() => fetch("/pass")).catch(error => fetch("/fail",{method:"POST",body:String(error)}))</script></body>');
+      response.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self'; img-src data:; style-src 'unsafe-inline'");
+      response.end(html);
     } else if (modules.has(path)) {
       response.setHeader("Content-Type","text/javascript; charset=utf-8");
       response.end(modules.get(path));

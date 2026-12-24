@@ -810,6 +810,65 @@ const PopupUIService = {
   },
 
   /**
+   * Render only tier data for the current score, ignoring delayed results from other accounts.
+   * @param data - Season metadata for this response.
+   * @param finalTotalPoints - Points including any eligible bonus.
+   * @param version - Render generation captured before the first await.
+   * @returns Resolves after rendering or discarding an obsolete tier result.
+   */
+  async renderSeasonLeague(data: ArcadeData, finalTotalPoints: number, version: number): Promise<void> {
+    // Update league info with bonus points included
+    try {
+      const scoped = seasonTiers(data.season);
+      if (scoped && !scoped.length) {
+        this.updateElementText(
+          "#current-level",
+          this.getI18nMessage("textTiersPending", "Tiers pending"),
+        );
+        this.updateElementText("#next-level", "");
+        this.updateProgressBar(0);
+        const pool = this.querySelector<HTMLElement>("#prize-pool-info");
+        if (pool) {
+          pool.textContent = "";
+          pool.title = "";
+        }
+        this.querySelector<HTMLElement>("#prize-pool-help")?.removeAttribute(
+          "data-tooltip",
+        );
+      } else {
+        const leagueInfo = await this.calculateLeagueInfo(
+          finalTotalPoints,
+          scoped,
+        );
+        if (version !== this.scoreRenderVersion) return;
+        this.updateLeagueInfo(
+          leagueInfo.currentLeague,
+          leagueInfo.isMaxLevel,
+          leagueInfo.nextMilestone.points,
+          finalTotalPoints,
+          leagueInfo.nextMilestone,
+          leagueInfo.prizeTier,
+          leagueInfo.hasPrizePoolData,
+          leagueInfo.waterfallApplied,
+        );
+        this.updateProgressBar(leagueInfo.progressPercent);
+      }
+    } catch (error) {
+      if (version !== this.scoreRenderVersion) return;
+      console.error(
+        "❌ Failed to load arcade milestones for league calculation:",
+        error,
+      );
+      // Show error message but continue with basic UI update
+      this.showMessage(
+        "#error-message",
+        browser.i18n.getMessage("errorLoadingData"),
+        ["text-red-500"],
+      );
+    }
+  },
+
+  /**
    * Update main UI with arcade data.
    *
    * Note: includeFacilitator parameter from caller indicates account setting.
@@ -910,55 +969,8 @@ const PopupUIService = {
       console.debug("Avatar badge update skipped:", e);
     }
 
-    // Update league info with bonus points included
-    try {
-      const scoped = seasonTiers(data.season);
-      if (scoped && !scoped.length) {
-        this.updateElementText(
-          "#current-level",
-          this.getI18nMessage("textTiersPending", "Tiers pending"),
-        );
-        this.updateElementText("#next-level", "");
-        this.updateProgressBar(0);
-        const pool = this.querySelector<HTMLElement>("#prize-pool-info");
-        if (pool) {
-          pool.textContent = "";
-          pool.title = "";
-        }
-        this.querySelector<HTMLElement>("#prize-pool-help")?.removeAttribute(
-          "data-tooltip",
-        );
-      } else {
-        const leagueInfo = await this.calculateLeagueInfo(
-          finalTotalPoints,
-          scoped,
-        );
-        if (version !== this.scoreRenderVersion) return;
-        this.updateLeagueInfo(
-          leagueInfo.currentLeague,
-          leagueInfo.isMaxLevel,
-          leagueInfo.nextMilestone.points,
-          finalTotalPoints,
-          leagueInfo.nextMilestone,
-          leagueInfo.prizeTier,
-          leagueInfo.hasPrizePoolData,
-          leagueInfo.waterfallApplied,
-        );
-        this.updateProgressBar(leagueInfo.progressPercent);
-      }
-    } catch (error) {
-      if (version !== this.scoreRenderVersion) return;
-      console.error(
-        "❌ Failed to load arcade milestones for league calculation:",
-        error,
-      );
-      // Show error message but continue with basic UI update
-      this.showMessage(
-        "#error-message",
-        browser.i18n.getMessage("errorLoadingData"),
-        ["text-red-500"],
-      );
-    }
+    await this.renderSeasonLeague(data, finalTotalPoints, version);
+    if (version !== this.scoreRenderVersion) return;
     this.updateLastUpdated(lastUpdated);
 
     // Show arcade points section
