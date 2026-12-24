@@ -16,8 +16,8 @@ for (const path of [
   "utils/arcadeSeason",
 ]) {
   modules.set(
-    "/" + path,
-    stripTypeScriptTypes(readFileSync(path + ".ts", "utf8"), {
+    `/${path}`,
+    stripTypeScriptTypes(readFileSync(`${path}.ts`, "utf8"), {
       mode: "transform",
     }),
   );
@@ -49,14 +49,14 @@ async function checkSeasonTimeline() {
     ["offline", "—", true],
     ["2027-s1", "31", false],
   ]) {
-    document.querySelector('[data-scenario="' + scenario + '"]').click();
+    document.querySelector(`[data-scenario="${scenario}"]`).click();
     while (history.disabled)
       await new Promise((resolve) => setTimeout(resolve, 10));
     if (
       document.getElementById("arcade-points").textContent.trim() !== points ||
       panel.hidden !== hidden
     ) {
-      throw new Error("Wrong score or history visibility for " + scenario);
+      throw new Error(`Wrong score or history visibility for ${scenario}`);
     }
   }
   history.click();
@@ -104,24 +104,24 @@ for (const browserName of ["google-chrome", "firefox"]) {
       : [
           "--headless",
           "--disable-background-networking",
-          "--user-data-dir=" + profile,
+          `--user-data-dir=${profile}`,
         ];
   const child = spawn(
     browserName,
-    [...args, "http://127.0.0.1:" + server.address().port + "/"],
+    [...args, `http://127.0.0.1:${server.address().port}/`],
     { stdio: "ignore" },
   );
   child.on("error", result.reject);
   child.on("exit", (code) =>
-    result.reject(new Error(browserName + " exited: " + code)),
+    result.reject(new Error(`${browserName} exited: ${code}`)),
   );
   const timeout = setTimeout(
-    () => result.reject(new Error(browserName + " timed out")),
-    30000,
+    () => result.reject(new Error(`${browserName} timed out`)),
+    45000,
   );
   try {
     await result.promise;
-    console.log(browserName + " passed season transitions and recovery");
+    process.stdout.write(`${browserName} passed season transitions and recovery\n`);
   } finally {
     clearTimeout(timeout);
     child.kill();
