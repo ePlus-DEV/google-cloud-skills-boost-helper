@@ -33,9 +33,14 @@ import {
  */
 function isUsablePopupScore(data: ArcadeData): boolean {
   const total = data.arcadePoints?.totalPoints ?? data.totalArcadePoints;
-  return typeof total === "number" && Number.isFinite(total) && total >= 0 &&
-    (!data.season || (typeof data.season.id === "string" && Boolean(data.season.id.trim()))) &&
-    (data.badges == null || Array.isArray(data.badges));
+  return (
+    typeof total === "number" &&
+    Number.isFinite(total) &&
+    total >= 0 &&
+    (!data.season ||
+      (typeof data.season.id === "string" && Boolean(data.season.id.trim()))) &&
+    (data.badges == null || Array.isArray(data.badges))
+  );
 }
 
 const PopupService = {
@@ -123,7 +128,8 @@ const PopupService = {
     );
     const id = defaultSeason(options)?.id;
     if (!id) return null;
-    if (latest && isUsablePopupScore(latest) && belongsToSeason(latest, id)) return latest;
+    if (latest && isUsablePopupScore(latest) && belongsToSeason(latest, id))
+      return latest;
     const snapshot = await loadArcadeSeasonSnapshot(url, id).catch(() => null);
     return snapshot && isUsablePopupScore(snapshot) ? snapshot : null;
   },
@@ -636,7 +642,12 @@ const PopupService = {
       await this.initializeSeasonStatus();
       const expected = defaultSeason((await this.registry) ?? [])?.id;
       if (refreshVersion !== this.seasonRefreshVersion) return;
-      if (!expected || !arcadeData || !isUsablePopupScore(arcadeData) || !belongsToSeason(arcadeData, expected)) {
+      if (
+        !expected ||
+        !arcadeData ||
+        !isUsablePopupScore(arcadeData) ||
+        !belongsToSeason(arcadeData, expected)
+      ) {
         if (isCurrentRefresh()) await restoreCachedSnapshotFallback();
         return;
       }
@@ -708,9 +719,11 @@ const PopupService = {
         Boolean(this.currentAccount?.facilitatorProgram),
         displayName,
       );
-      if (version === this.seasonRefreshVersion) BadgeService.renderBadges(cachedArcadeData.badges || []);
+      if (version === this.seasonRefreshVersion)
+        BadgeService.renderBadges(cachedArcadeData.badges || []);
     } catch {
-      if (version === this.seasonRefreshVersion) PopupUIService.showErrorState();
+      if (version === this.seasonRefreshVersion)
+        PopupUIService.showErrorState();
     }
   },
 

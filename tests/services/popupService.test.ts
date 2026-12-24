@@ -312,28 +312,52 @@ describe("PopupService refresh concurrency and initialization", () => {
     expect(mockedDeps.updateMainUI).toHaveBeenCalledTimes(1);
   });
 
-  it.each([{}, {arcadePoints:{totalPoints:-1}}, {arcadePoints:{totalPoints:NaN}}, {totalArcadePoints:45,badges:{}}, {totalArcadePoints:12,season:{id:123}}])("rejects malformed scores without replacing the last verified snapshot %j", async invalid => {
-    const account = createAccountFixture("invalid", 41);
-    PopupService.currentAccount = account;
-    PopupService.profileUrl = account.profileUrl;
-    mockedDeps.fetchArcadeData.mockResolvedValueOnce(invalid);
-    await PopupService.refreshData();
-    expect(mockedDeps.updateAccountArcadeData).not.toHaveBeenCalled();
-    expect(saveArcadeSeasonSnapshot).not.toHaveBeenCalled();
-    expect(mockedDeps.updateMainUI).toHaveBeenCalledWith(account.arcadeData,true,"User invalid");
-  });
+  it.each([
+    {},
+    { arcadePoints: { totalPoints: -1 } },
+    { arcadePoints: { totalPoints: NaN } },
+    { totalArcadePoints: 45, badges: {} },
+    { totalArcadePoints: 12, season: { id: 123 } },
+  ])(
+    "rejects malformed scores without replacing the last verified snapshot %j",
+    async (invalid) => {
+      const account = createAccountFixture("invalid", 41);
+      PopupService.currentAccount = account;
+      PopupService.profileUrl = account.profileUrl;
+      mockedDeps.fetchArcadeData.mockResolvedValueOnce(invalid);
+      await PopupService.refreshData();
+      expect(mockedDeps.updateAccountArcadeData).not.toHaveBeenCalled();
+      expect(saveArcadeSeasonSnapshot).not.toHaveBeenCalled();
+      expect(mockedDeps.updateMainUI).toHaveBeenCalledWith(
+        account.arcadeData,
+        true,
+        "User invalid",
+      );
+    },
+  );
 
   it("serializes overlapping snapshot writes and keeps the latest account result", async () => {
     const account = createAccountFixture("overlap", 10);
     PopupService.currentAccount = account;
     PopupService.profileUrl = account.profileUrl;
     let finishWrite: (() => void) | undefined;
-    vi.mocked(saveArcadeSeasonSnapshot).mockImplementationOnce(() => new Promise<void>(resolve => {finishWrite = resolve;}));
-    mockedDeps.fetchArcadeData.mockResolvedValueOnce({arcadePoints:{totalPoints:25}}).mockResolvedValueOnce({arcadePoints:{totalPoints:37}});
+    vi.mocked(saveArcadeSeasonSnapshot).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishWrite = resolve;
+        }),
+    );
+    mockedDeps.fetchArcadeData
+      .mockResolvedValueOnce({ arcadePoints: { totalPoints: 25 } })
+      .mockResolvedValueOnce({ arcadePoints: { totalPoints: 37 } });
     const older = PopupService.refreshData();
-    await vi.waitFor(() => expect(saveArcadeSeasonSnapshot).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() =>
+      expect(saveArcadeSeasonSnapshot).toHaveBeenCalledTimes(1),
+    );
     const newer = PopupService.refreshData();
-    await vi.waitFor(() => expect(mockedDeps.fetchArcadeData).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() =>
+      expect(mockedDeps.fetchArcadeData).toHaveBeenCalledTimes(2),
+    );
     expect(saveArcadeSeasonSnapshot).toHaveBeenCalledTimes(1);
     finishWrite?.();
     await Promise.all([older, newer]);

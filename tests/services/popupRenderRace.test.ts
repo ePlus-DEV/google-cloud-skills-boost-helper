@@ -9,20 +9,34 @@ afterEach(() => {
 });
 
 it("ignores delayed tier results after a later account has rendered", async () => {
-  document.body.innerHTML = '<span id="current-level"></span><span id="arcade-points"></span><span id="game-badge-count"></span>';
-  vi.spyOn(fakeBrowser.i18n,"getMessage").mockReturnValue("translated");
-  vi.spyOn(PopupUIService,"resolveScoreBonus").mockResolvedValue({hasSeasonRules:false,facilitatorBonus:0});
-  vi.spyOn(PopupUIService,"startFacilitatorCountdown").mockImplementation(() => Promise.resolve());
-  let finishFirst: ((tiers:Milestone[]) => void) | undefined;
-  const tiers = vi.spyOn(PopupUIService,"getArcadeMilestones")
-    .mockImplementationOnce(() => new Promise<Milestone[]>(resolve => {finishFirst = resolve;}))
-    .mockResolvedValueOnce([{points:1,league:"New"}]);
-  const earlier = PopupUIService.updateMainUI({totalArcadePoints:100});
+  document.body.innerHTML =
+    '<span id="current-level"></span><span id="arcade-points"></span><span id="game-badge-count"></span>';
+  vi.spyOn(fakeBrowser.i18n, "getMessage").mockReturnValue("translated");
+  vi.spyOn(PopupUIService, "resolveScoreBonus").mockResolvedValue({
+    hasSeasonRules: false,
+    facilitatorBonus: 0,
+  });
+  vi.spyOn(PopupUIService, "startFacilitatorCountdown").mockImplementation(() =>
+    Promise.resolve(),
+  );
+  let finishFirst: ((tiers: Milestone[]) => void) | undefined;
+  const tiers = vi
+    .spyOn(PopupUIService, "getArcadeMilestones")
+    .mockImplementationOnce(
+      () =>
+        new Promise<Milestone[]>((resolve) => {
+          finishFirst = resolve;
+        }),
+    )
+    .mockResolvedValueOnce([{ points: 1, league: "New" }]);
+  const earlier = PopupUIService.updateMainUI({ totalArcadePoints: 100 });
   await vi.waitFor(() => expect(tiers).toHaveBeenCalledTimes(1));
-  await PopupUIService.updateMainUI({totalArcadePoints:5});
-  finishFirst?.([{points:10,league:"Old"}]);
+  await PopupUIService.updateMainUI({ totalArcadePoints: 5 });
+  finishFirst?.([{ points: 10, league: "Old" }]);
   await earlier;
-  expect(document.getElementById("current-level")?.textContent).toContain("New");
+  expect(document.getElementById("current-level")?.textContent).toContain(
+    "New",
+  );
   expect(document.getElementById("arcade-points")?.textContent).toBe("5");
   PopupUIService.showErrorState();
   expect(document.getElementById("arcade-points")?.textContent).toBe("—");

@@ -594,7 +594,11 @@ const PopupUIService = {
     this.querySelector("#avatar-score-badge")?.removeAttribute("title");
     this.querySelector("#prize-pool-info")?.removeAttribute("title");
     for (const selector of [
-      "#game-badge-count", "#trivia-badge-count", "#skill-badge-count", "#special-points-count", "#last-updated",
+      "#game-badge-count",
+      "#trivia-badge-count",
+      "#skill-badge-count",
+      "#special-points-count",
+      "#last-updated",
       "#current-level",
       "#next-level",
       "#prize-pool-info",
@@ -779,7 +783,8 @@ const PopupUIService = {
       console.debug("Could not check facilitator global status:", error);
     }
 
-    if (version !== this.scoreRenderVersion) return {hasSeasonRules:false,facilitatorBonus:0};
+    if (version !== this.scoreRenderVersion)
+      return { hasSeasonRules: false, facilitatorBonus: 0 };
     // Calculate facilitator bonus points only if:
     // 1. Account has facilitatorProgram enabled (includeFacilitator = true) AND
     // 2. Firebase config allows it globally (facilitatorGloballyEnabled = true)
@@ -1115,7 +1120,8 @@ const PopupUIService = {
           ),
         ]);
 
-      if (version !== this.scoreRenderVersion || !this.allowSeasonMilestones) return;
+      if (version !== this.scoreRenderVersion || !this.allowSeasonMilestones)
+        return;
       // Show milestone section ONLY if:
       // 1. Account has facilitatorProgram enabled AND Facilitator is globally enabled
       // OR 2. Arcade is enabled
