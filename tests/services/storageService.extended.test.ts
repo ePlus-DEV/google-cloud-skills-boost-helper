@@ -344,20 +344,45 @@ describe("StorageService badge fallback and formatting", () => {
 it("keeps split season zero on save and toolbar refresh despite a legacy total and bonus", async () => {
   const arcadeData = {
     season: {
-      id:"2027-s2", name:"S2", startsAt:"", endsAt:"", endsAtTimestamp:"", timezone:"UTC",
-      status:"active" as const, earningOpen:true, queryEnabled:true, visible:true, rulesetStatus:"pending", tiers:[],
+      id: "2027-s2",
+      name: "S2",
+      startsAt: "",
+      endsAt: "",
+      endsAtTimestamp: "",
+      timezone: "UTC",
+      status: "active" as const,
+      earningOpen: true,
+      queryEnabled: true,
+      visible: true,
+      rulesetStatus: "pending",
+      tiers: [],
     },
-    arcadePoints: { totalPoints: 0 }, totalArcadePoints: 120,
+    arcadePoints: { totalPoints: 0 },
+    totalArcadePoints: 120,
     faciCounts: { bonusMilestonePoints: 10 },
   };
   vi.mocked(AccountService.getActiveAccount).mockResolvedValue({
-    id:"new", name:"Test", profileUrl:"https://www.skills.google/public_profiles/new",
-    createdAt:"2026-01-01", lastUsed:"2026-12-20", facilitatorProgram:true, arcadeData,
+    id: "new",
+    name: "Test",
+    profileUrl: "https://www.skills.google/public_profiles/new",
+    createdAt: "2026-01-01",
+    lastUsed: "2026-12-20",
+    facilitatorProgram: true,
+    arcadeData,
   });
-  vi.mocked(AccountService.getSettings).mockResolvedValue({enableSearchFeature:true,showBadge:true});
+  vi.mocked(AccountService.getSettings).mockResolvedValue({
+    enableSearchFeature: true,
+    showBadge: true,
+  });
   await StorageService.saveArcadeData(arcadeData);
   await StorageService.refreshBadgeForActiveAccount();
   expect(sendRuntimeMessage).toHaveBeenCalledTimes(2);
-  expect(sendRuntimeMessage).toHaveBeenNthCalledWith(1,expect.objectContaining({type:"setBadge", text:"0"}));
-  expect(sendRuntimeMessage).toHaveBeenNthCalledWith(2,expect.objectContaining({type:"setBadge", text:"0"}));
+  expect(sendRuntimeMessage).toHaveBeenNthCalledWith(
+    1,
+    expect.objectContaining({ type: "setBadge", text: "0" }),
+  );
+  expect(sendRuntimeMessage).toHaveBeenNthCalledWith(
+    2,
+    expect.objectContaining({ type: "setBadge", text: "0" }),
+  );
 });

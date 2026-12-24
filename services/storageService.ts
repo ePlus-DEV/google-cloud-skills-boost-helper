@@ -46,13 +46,21 @@ async function getArcadeData(): Promise<ArcadeData | null> {
  * @param participating - Whether this account opted into Facilitator.
  * @returns Display points, preserving explicit zero totals.
  */
-function calculateToolbarScore(data: ArcadeData, participating: boolean): number {
+function calculateToolbarScore(
+  data: ArcadeData,
+  participating: boolean,
+): number {
   const base = data.arcadePoints?.totalPoints ?? data.totalArcadePoints ?? 0;
   const synced = syncFacilitatorRulesFromApi(data.facilitator);
   if (!synced) resetFacilitatorRulesToFallback();
   const eligible = synced || !data.season?.id || data.season.id === "2026";
-  const bonus = participating && eligible && data.facilitator?.bonusIncludedInTotal !== true && data.faciCounts
-    ? calculateFacilitatorBonus(data.faciCounts) : 0;
+  const bonus =
+    participating &&
+    eligible &&
+    data.facilitator?.bonusIncludedInTotal !== true &&
+    data.faciCounts
+      ? calculateFacilitatorBonus(data.faciCounts)
+      : 0;
   return (Number(base) || 0) + (Number(bonus) || 0);
 }
 
@@ -71,7 +79,10 @@ async function saveArcadeData(data: ArcadeData): Promise<void> {
   // Try to update active account first
   const activeAccount = await AccountService.getActiveAccount();
   if (activeAccount) {
-    const finalTotalPoints = calculateToolbarScore(updatedData, Boolean(activeAccount.facilitatorProgram));
+    const finalTotalPoints = calculateToolbarScore(
+      updatedData,
+      Boolean(activeAccount.facilitatorProgram),
+    );
 
     // Preserve the API snapshot. The derived toolbar score must not replace
     // arcadePoints.totalPoints: popup rendering would add the bonus again.
@@ -223,7 +234,9 @@ async function refreshBadgeForActiveAccount(): Promise<void> {
       await clearBadge();
       return;
     }
-    await updateExtensionBadge(calculateToolbarScore(arcade, includeFacilitator));
+    await updateExtensionBadge(
+      calculateToolbarScore(arcade, includeFacilitator),
+    );
   } catch (e) {
     // Non-fatal
     // eslint-disable-next-line no-console

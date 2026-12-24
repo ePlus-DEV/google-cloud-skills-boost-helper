@@ -28,11 +28,13 @@ function eligible(options: Option[]): Option[] {
  */
 export function defaultSeason(options: Option[]): Option | undefined {
   const choices = eligible(options);
-  const defaults = options.filter(option => option.isDefault);
+  const defaults = options.filter((option) => option.isDefault);
   if (defaults.length) {
-    return defaults.length === 1 && choices.includes(defaults[0]) ? defaults[0] : undefined;
+    return defaults.length === 1 && choices.includes(defaults[0])
+      ? defaults[0]
+      : undefined;
   }
-  const active = choices.filter(option => option.status === "active");
+  const active = choices.filter((option) => option.status === "active");
   if (active.length === 1) return active[0];
   return choices.length === 1 ? choices[0] : undefined;
 }

@@ -122,7 +122,9 @@ const PopupService = {
     // Previous extension versions allowed pinned seasons. Remove that preference
     // so upgrades always follow the Hub-selected current/latest queryable season.
     const version = this.seasonRefreshVersion;
-    await setSelectedArcadeSeason("").catch(error => console.debug("Season preference cleanup failed", error));
+    await setSelectedArcadeSeason("").catch((error) =>
+      console.debug("Season preference cleanup failed", error),
+    );
     if (version !== this.seasonRefreshVersion) return;
     this.registry = getQueryableArcadeSeasons().catch(() => []);
     const currentLabel = document.querySelector<HTMLElement>(
@@ -512,7 +514,12 @@ const PopupService = {
     isCurrentRefresh: () => boolean,
   ): Promise<void> {
     if (!targetAccountId) {
-      if (!isCurrentRefresh() || await AccountService.getActiveAccount() || !isCurrentRefresh()) return;
+      if (
+        !isCurrentRefresh() ||
+        (await AccountService.getActiveAccount()) ||
+        !isCurrentRefresh()
+      )
+        return;
       await StorageService.saveArcadeData(refreshedData);
       return;
     }
@@ -526,7 +533,9 @@ const PopupService = {
       if (this.currentAccount) {
         this.currentAccount.arcadeData = refreshedData;
       }
-      await StorageService.refreshBadgeForActiveAccount().catch(error => console.debug("Toolbar refresh failed", error));
+      await StorageService.refreshBadgeForActiveAccount().catch((error) =>
+        console.debug("Toolbar refresh failed", error),
+      );
     }
   },
 
@@ -538,7 +547,8 @@ const PopupService = {
   async renderRefreshedScore(refreshedData: ArcadeData): Promise<void> {
     const version = this.seasonRefreshVersion;
     try {
-      if (!syncFacilitatorRulesFromApi(refreshedData.facilitator)) resetFacilitatorRulesToFallback();
+      if (!syncFacilitatorRulesFromApi(refreshedData.facilitator))
+        resetFacilitatorRulesToFallback();
     } catch (error) {
       console.debug("Optional facilitator rules unavailable", error);
     }
@@ -550,7 +560,8 @@ const PopupService = {
       Boolean(this.currentAccount?.facilitatorProgram),
       displayName,
     );
-    if (version === this.seasonRefreshVersion) BadgeService.renderBadges(refreshedData.badges || []);
+    if (version === this.seasonRefreshVersion)
+      BadgeService.renderBadges(refreshedData.badges || []);
   },
 
   /**
@@ -575,7 +586,9 @@ const PopupService = {
      * Restore the season-verified cached snapshot when this refresh is still current.
      */
     const restoreCachedSnapshotFallback = async () => {
-      const lastSaved = originalAccount ? originalAccount.arcadeData : await StorageService.getArcadeData();
+      const lastSaved = originalAccount
+        ? originalAccount.arcadeData
+        : await StorageService.getArcadeData();
       const snapshot = await this.validSnapshot(requestProfileUrl, lastSaved);
       if (isCurrentRefresh()) {
         await this.restoreCachedDataOrShowError(snapshot);
@@ -597,11 +610,14 @@ const PopupService = {
 
     try {
       // Validate against Hub after the score returns, including requests spanning a rollover.
-      const arcadeData = await ArcadeApiService.fetchArcadeData(requestProfileUrl, undefined, false)
-        .catch(error => {
-          console.debug("Score request failed", error);
-          return null;
-        });
+      const arcadeData = await ArcadeApiService.fetchArcadeData(
+        requestProfileUrl,
+        undefined,
+        false,
+      ).catch((error) => {
+        console.debug("Score request failed", error);
+        return null;
+      });
       if (refreshVersion !== this.seasonRefreshVersion) return;
       await this.initializeSeasonStatus();
       const expected = defaultSeason((await this.registry) ?? [])?.id;
@@ -610,15 +626,25 @@ const PopupService = {
         if (isCurrentRefresh()) await restoreCachedSnapshotFallback();
         return;
       }
-      const refreshedData = { ...arcadeData, lastUpdated: new Date().toISOString() };
+      const refreshedData = {
+        ...arcadeData,
+        lastUpdated: new Date().toISOString(),
+      };
       const write = this.pendingScoreWrite.then(async () => {
         if (refreshVersion !== this.seasonRefreshVersion) return;
-        await saveArcadeSeasonSnapshot(requestProfileUrl, refreshedData)
-          .catch(error => console.debug("Optional season snapshot failed", error));
+        await saveArcadeSeasonSnapshot(requestProfileUrl, refreshedData).catch(
+          (error) => console.debug("Optional season snapshot failed", error),
+        );
         if (refreshVersion !== this.seasonRefreshVersion) return;
-        await this.persistDefaultScore(targetAccountId, refreshedData, isCurrentRefresh);
+        await this.persistDefaultScore(
+          targetAccountId,
+          refreshedData,
+          isCurrentRefresh,
+        );
       });
-      this.pendingScoreWrite = write.catch(error => console.debug("Account storage failed", error));
+      this.pendingScoreWrite = write.catch((error) =>
+        console.debug("Account storage failed", error),
+      );
       await this.pendingScoreWrite;
       if (isCurrentRefresh()) {
         await this.renderRefreshedScore(refreshedData);
