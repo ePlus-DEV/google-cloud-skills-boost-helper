@@ -15,6 +15,8 @@ const _numberFormat = new Intl.NumberFormat(navigator.language);
  * Service to handle UI operations for popup and options
  */
 const PopupUIService = {
+  scoreRenderVersion: 0,
+  allowSeasonMilestones: true,
   // No persistent timers now; we use small spinner icon indicators next to numeric fields
   // Cached milestones loaded from Firebase Remote Config (falls back to defaults on error)
   _arcadeMilestonesCache: null as Milestone[] | null,
@@ -252,7 +254,7 @@ const PopupUIService = {
     const element = this.querySelector<HTMLElement>(selector);
     if (element) {
       element.textContent =
-        value?.toString() || browser.i18n.getMessage("errorLoadingData");
+        value?.toString() ?? browser.i18n.getMessage("errorLoadingData");
     }
   },
 
@@ -586,7 +588,13 @@ const PopupUIService = {
    * Show error state
    */
   showErrorState(): void {
+    this.scoreRenderVersion++;
+    this.allowSeasonMilestones = false;
+    this.querySelector("#prize-pool-help")?.removeAttribute("data-tooltip");
+    this.querySelector("#avatar-score-badge")?.removeAttribute("title");
+    this.querySelector("#prize-pool-info")?.removeAttribute("title");
     for (const selector of [
+      "#game-badge-count", "#trivia-badge-count", "#skill-badge-count", "#special-points-count", "#last-updated",
       "#current-level",
       "#next-level",
       "#prize-pool-info",
@@ -606,9 +614,9 @@ const PopupUIService = {
       { selector: "#league", value: browser.i18n.getMessage("textPoints") },
       {
         selector: "#total-points",
-        value: `0 ${browser.i18n.getMessage("textPoints")}`,
+        value: "—",
       },
-      { selector: "#arcade-points", value: "0" },
+      { selector: "#arcade-points", value: "—" },
     ];
     this.updateElements(updates);
   },
@@ -617,6 +625,8 @@ const PopupUIService = {
    * Show loading state
    */
   showLoadingState(): void {
+    this.scoreRenderVersion++;
+    this.allowSeasonMilestones = false;
     const updates: UIUpdateData[] = [
       {
         selector: "#user-name",
@@ -691,6 +701,7 @@ const PopupUIService = {
    * This preserves layout while indicating values are refreshing.
    */
   showNumbersSkeleton(): void {
+    this.scoreRenderVersion++;
     const selectors = [
       "#arcade-points",
       "#total-points",
@@ -749,6 +760,7 @@ const PopupUIService = {
     data: ArcadeData,
     includeFacilitator: boolean,
   ): Promise<{ hasSeasonRules: boolean; facilitatorBonus: number }> {
+    const version = this.scoreRenderVersion;
     const { faciCounts } = data;
     // Check Firebase config - is Facilitator program globally enabled?
     const defaultFacilitatorEnabled =
@@ -767,6 +779,7 @@ const PopupUIService = {
       console.debug("Could not check facilitator global status:", error);
     }
 
+    if (version !== this.scoreRenderVersion) return {hasSeasonRules:false,facilitatorBonus:0};
     // Calculate facilitator bonus points only if:
     // 1. Account has facilitatorProgram enabled (includeFacilitator = true) AND
     // 2. Firebase config allows it globally (facilitatorGloballyEnabled = true)
@@ -806,11 +819,12 @@ const PopupUIService = {
     includeFacilitator = false,
     displayNameOverride?: string,
   ): Promise<void> {
+    const version = ++this.scoreRenderVersion;
     const { userDetails, arcadePoints, lastUpdated, faciCounts } = data;
     const userInfo = this.normalizeUserInfo(userDetails);
     const { userName, league, points, profileImage } = userInfo;
     const {
-      totalPoints = 0,
+      totalPoints = data.totalArcadePoints ?? 0,
       gamePoints = 0,
       triviaPoints = 0,
       skillPoints = 0,
@@ -821,6 +835,8 @@ const PopupUIService = {
       data,
       includeFacilitator,
     );
+    if (version !== this.scoreRenderVersion) return;
+    this.allowSeasonMilestones = hasSeasonRules;
     // Add bonus points to total
     const finalTotalPoints = totalPoints + facilitatorBonus;
 
@@ -912,6 +928,7 @@ const PopupUIService = {
           finalTotalPoints,
           scoped,
         );
+        if (version !== this.scoreRenderVersion) return;
         this.updateLeagueInfo(
           leagueInfo.currentLeague,
           leagueInfo.isMaxLevel,
@@ -925,6 +942,7 @@ const PopupUIService = {
         this.updateProgressBar(leagueInfo.progressPercent);
       }
     } catch (error) {
+      if (version !== this.scoreRenderVersion) return;
       console.error(
         "❌ Failed to load arcade milestones for league calculation:",
         error,
@@ -1063,6 +1081,8 @@ const PopupUIService = {
    * This allows hiding Facilitator for entire season even if users have it enabled
    */
   async updateMilestoneSection(): Promise<void> {
+    const version = this.scoreRenderVersion;
+    if (!this.allowSeasonMilestones) return;
     const milestoneSection = this.querySelector("#milestones-section");
     const milestoneBadge = this.querySelector("#milestone-program-badge");
     if (!milestoneSection) return;
@@ -1095,6 +1115,7 @@ const PopupUIService = {
           ),
         ]);
 
+      if (version !== this.scoreRenderVersion || !this.allowSeasonMilestones) return;
       // Show milestone section ONLY if:
       // 1. Account has facilitatorProgram enabled AND Facilitator is globally enabled
       // OR 2. Arcade is enabled
@@ -1134,6 +1155,7 @@ const PopupUIService = {
         );
       }
     } catch (error) {
+      if (version !== this.scoreRenderVersion) return;
       console.error("Error updating milestone section:", error);
       // Hide milestone section on error
       milestoneSection.classList.add("hidden");
