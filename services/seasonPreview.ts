@@ -39,11 +39,14 @@ export function previewRegistry(scenario: string) {
       queryEnabled: position <= index,
       status: active ? "active" : position > index ? "scheduled" : "ended",
       rulesetStatus: position === 2 ? "pending" : "ready",
-      tiers: position === 1 ? [
-        { points: 10, league: "Bronze" },
-        { points: 25, league: "Silver" },
-        { points: 40, league: "Gold" },
-      ] : [],
+      tiers:
+        position === 1
+          ? [
+              { points: 10, league: "Bronze" },
+              { points: 25, league: "Silver" },
+              { points: 40, league: "Gold" },
+            ]
+          : [],
     };
     return { ...season, isDefault: position === index };
   });
@@ -63,9 +66,11 @@ export async function mountSeasonPreview(scenario = "2026"): Promise<void> {
   let selected = scenarios.includes(scenario) ? scenario : "2026";
   const controls = document.createElement("section");
   controls.id = "arcade-dev-season-preview";
-  controls.style.cssText = "position:relative;z-index:10;padding:10px 12px;background:#0c182c;border-bottom:1px solid #344461;color:#d3e3fb;font:12px system-ui";
+  controls.style.cssText =
+    "position:relative;z-index:10;padding:10px 12px;background:#0c182c;border-bottom:1px solid #344461;color:#d3e3fb;font:12px system-ui";
   const row = document.createElement("div");
-  row.style.cssText = "display:flex;align-items:center;gap:9px;margin-bottom:8px";
+  row.style.cssText =
+    "display:flex;align-items:center;gap:9px;margin-bottom:8px";
   const badge = document.createElement("strong");
   badge.textContent = "DEV";
   badge.style.cssText = "color:#7dd3fc;font-size:11px;letter-spacing:1px";
@@ -74,21 +79,31 @@ export async function mountSeasonPreview(scenario = "2026"): Promise<void> {
   history.checked = true;
   history.style.accentColor = "#a78bfa";
   const historyLabel = document.createElement("label");
-  historyLabel.style.cssText = "display:flex;gap:5px;align-items:center;margin-left:auto;cursor:pointer";
+  historyLabel.style.cssText =
+    "display:flex;gap:5px;align-items:center;margin-left:auto;cursor:pointer";
   historyLabel.append(history, "History");
   const status = document.createElement("span");
   status.setAttribute("role", "status");
   row.append(badge, status, historyLabel);
   const timeline = document.createElement("div");
-  timeline.style.cssText = "display:grid;grid-template-columns:1fr .8fr 1.2fr .8fr 1.2fr 1fr;gap:3px";
+  timeline.style.cssText =
+    "display:grid;grid-template-columns:1fr .8fr 1.2fr .8fr 1.2fr 1fr;gap:3px";
   const choices = scenarios.map((value, index) => {
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.scenario = value;
-    button.textContent = ["2026", "Gap", "2027 S1", "Gap", "2027 S2", "Offline"][index];
+    button.textContent = [
+      "2026",
+      "Gap",
+      "2027 S1",
+      "Gap",
+      "2027 S2",
+      "Offline",
+    ][index];
     button.title = value.startsWith("gap-") ? `After ${value.slice(4)}` : value;
     button.setAttribute("aria-label", button.title);
-    button.style.cssText = "border-radius:7px;font:600 11px system-ui;padding:7px 0;cursor:pointer;white-space:nowrap";
+    button.style.cssText =
+      "border-radius:7px;font:600 11px system-ui;padding:7px 0;cursor:pointer;white-space:nowrap";
     button.addEventListener("click", () => {
       selected = value;
       requestPreview();
@@ -104,14 +119,17 @@ export async function mountSeasonPreview(scenario = "2026"): Promise<void> {
     )
     .forEach((element) => element.remove());
 
-
   const renderer = {
     ...PopupUIService,
     // Fixtures contain final totals. Avoid Firebase initialization and live account lookups.
     resolveScoreBonus: () =>
       Promise.resolve({ hasSeasonRules: false, facilitatorBonus: 0 }),
     getArcadeMilestones: () =>
-      Promise.resolve([{ points: 50, league: "Silver" }, { points: 100, league: "Gold" }, { points: 150, league: "Legend" }]),
+      Promise.resolve([
+        { points: 50, league: "Silver" },
+        { points: 100, league: "Gold" },
+        { points: 150, league: "Legend" },
+      ]),
     updateMilestoneSection: () => Promise.resolve(),
     startFacilitatorCountdown: () => Promise.resolve(),
   };
@@ -120,7 +138,7 @@ export async function mountSeasonPreview(scenario = "2026"): Promise<void> {
   /** @returns Resolves after applying the selected fixture to the actual popup DOM. */
   const renderScenario = async (): Promise<void> => {
     if (history.disabled) return;
-    choices.forEach(button => {
+    choices.forEach((button) => {
       const active = button.dataset.scenario === selected;
       button.setAttribute("aria-pressed", String(active));
       button.style.background = active ? "#6946cc" : "#1b2c46";
@@ -167,7 +185,9 @@ export async function mountSeasonPreview(scenario = "2026"): Promise<void> {
         panel.hidden = false;
       }
     } finally {
-      choices.forEach(button => { button.disabled = false; });
+      choices.forEach((button) => {
+        button.disabled = false;
+      });
       history.disabled = false;
       buttons.forEach((button) => {
         button.disabled = false;

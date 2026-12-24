@@ -20,13 +20,14 @@ it("switches six development scenarios in one popup without touching Hub or acco
     "text/html",
   ).body.innerHTML;
   await mountSeasonPreview("invalid");
-  const choices = document.querySelectorAll<HTMLButtonElement>("#arcade-dev-season-preview button");
+  const choices = document.querySelectorAll<HTMLButtonElement>(
+    "#arcade-dev-season-preview button",
+  );
   const history = document.querySelector<HTMLInputElement>(
     "#arcade-dev-season-preview input",
   );
   const panel = document.getElementById("popup-arcade-season-panel");
-  if (!history || !panel)
-    throw new Error("Missing preview controls");
+  if (!history || !panel) throw new Error("Missing preview controls");
   expect(choices.length).toBe(6);
   expect(choices[0].getAttribute("aria-pressed")).toBe("true");
   expect(document.getElementById("arcade-facilitator-points")).toBeNull();
@@ -39,7 +40,9 @@ it("switches six development scenarios in one popup without touching Hub or acco
     ["offline", "—", true],
     ["2027-s1", "31", false],
   ] as const) {
-    const choice = Array.from(choices).find(button => button.dataset.scenario === scenario);
+    const choice = Array.from(choices).find(
+      (button) => button.dataset.scenario === scenario,
+    );
     if (!choice) throw new Error(`Missing scenario ${scenario}`);
     choice.click();
     await vi.waitFor(() => expect(history.disabled).toBe(false));
@@ -48,15 +51,22 @@ it("switches six development scenarios in one popup without touching Hub or acco
     expect(panel.hidden).toBe(hidden);
     if (scenario.endsWith("s1")) {
       expect(panel.textContent).toContain("2027 · Season 1");
-      expect(document.getElementById("current-level")?.textContent).toContain("Silver");
+      expect(document.getElementById("current-level")?.textContent).toContain(
+        "Silver",
+      );
       expect(document.getElementById("next-level")?.textContent).toContain("9");
     }
     if (scenario === "2027-s2") {
       expect(panel.textContent).toContain("2027 · Season 2");
-      expect(document.getElementById("current-level")?.textContent).toContain("Tiers pending");
+      expect(document.getElementById("current-level")?.textContent).toContain(
+        "Tiers pending",
+      );
     }
     if (scenario.startsWith("gap-")) {
-      expect(document.querySelector("#arcade-dev-season-preview [role=status]")?.textContent).toContain("Ended");
+      expect(
+        document.querySelector("#arcade-dev-season-preview [role=status]")
+          ?.textContent,
+      ).toContain("Ended");
     }
   }
   history.checked = false;
