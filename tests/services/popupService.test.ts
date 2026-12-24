@@ -97,6 +97,7 @@ vi.mock("../../utils/arcadeSeasonStorage", () => ({
     ]),
 }));
 
+import { getQueryableArcadeSeasons, saveArcadeSeasonSnapshot } from "../../utils/arcadeSeasonStorage";
 import PopupService from "../../services/popupService";
 
 /**
@@ -243,5 +244,52 @@ describe("PopupService refresh concurrency and initialization", () => {
       true,
       "User accA",
     );
+  });
+
+  it("drops late results before either snapshot or account write", async () => {
+    const account = createAccountFixture("race", 1);
+    PopupService.currentAccount = account;
+    PopupService.profileUrl = account.profileUrl;
+    let finishFirst: ((data: ArcadeData) => void) | undefined;
+    mockedDeps.fetchArcadeData.mockImplementationOnce(() => new Promise<ArcadeData>(resolve => {
+      finishFirst = resolve;
+    })).mockResolvedValueOnce({ arcadePoints: { totalPoints: 99 } });
+    const older = PopupService.refreshData();
+    await vi.waitFor(() => expect(mockedDeps.fetchArcadeData).toHaveBeenCalledTimes(1));
+    await PopupService.refreshData();
+    finishFirst?.({ arcadePoints: { totalPoints: 4 } });
+    await older;
+    expect(saveArcadeSeasonSnapshot).toHaveBeenCalledTimes(1);
+    expect(mockedDeps.updateAccountArcadeData).toHaveBeenCalledTimes(1);
+    expect(mockedDeps.updateMainUI).toHaveBeenCalledTimes(1);
+    expect(account.arcadeData?.arcadePoints?.totalPoints).toBe(99);
+  });
+
+  it("does not overwrite current points when the registry times out and recovers on retry", async () => {
+    const account = createAccountFixture("retry", 10);
+    PopupService.currentAccount = account;
+    PopupService.profileUrl = account.profileUrl;
+    vi.mocked(getQueryableArcadeSeasons).mockRejectedValueOnce(new Error("timeout"));
+    mockedDeps.fetchArcadeData.mockResolvedValueOnce({arcadePoints:{totalPoints:70}})
+      .mockResolvedValueOnce({arcadePoints:{totalPoints:80}});
+    await PopupService.refreshData();
+    expect(mockedDeps.showErrorState).toHaveBeenCalled();
+    expect(mockedDeps.updateAccountArcadeData).not.toHaveBeenCalled();
+    expect(saveArcadeSeasonSnapshot).not.toHaveBeenCalled();
+    expect(account.arcadeData?.arcadePoints?.totalPoints).toBe(10);
+    await PopupService.refreshData();
+    expect(account.arcadeData?.arcadePoints?.totalPoints).toBe(80);
+  });
+
+  it("preserves a verified result despite optional storage and badge failures", async () => {
+    const account = createAccountFixture("quota", 10);
+    PopupService.currentAccount = account;
+    PopupService.profileUrl = account.profileUrl;
+    mockedDeps.fetchArcadeData.mockResolvedValueOnce({arcadePoints:{totalPoints:0}});
+    vi.mocked(saveArcadeSeasonSnapshot).mockRejectedValueOnce(new Error("quota"));
+    mockedDeps.refreshBadgeForActiveAccount.mockRejectedValueOnce(new Error("badge"));
+    await PopupService.refreshData();
+    expect(account.arcadeData?.arcadePoints?.totalPoints).toBe(0);
+    expect(mockedDeps.updateMainUI).toHaveBeenCalledTimes(1);
   });
 });

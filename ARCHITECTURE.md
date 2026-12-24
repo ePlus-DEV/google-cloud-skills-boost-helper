@@ -799,3 +799,7 @@ Only a development server in development mode with `WXT_ARCADE_SEASON_MOCK=true`
 The preview bypasses account initialization, Hub requests and score persistence. It uses the shared season selectors and popup renderer with fixed totals of 120, 31 and 0. Gaps retain the previous season. Offline shows the unverified-score error state. The preview does not simulate actual network failures, account migrations, bonus calculation or persistent cache writes. Use tests/services/popupRollover.test.ts for refresh and snapshot integration coverage.
 
 The DEV timeline labels gaps as ended and keeps the prior score until the next season opens. Simulated tiers are illustrative. The separate live Bonus Milestone React entrypoint skips mounting during preview so it cannot mix a real account claim with a fixture. Offline renders an unavailable score (—), distinct from zero points in a new season.
+
+## Popup rollover safety
+
+The Hub owns the cutoff and timezone. Popup refresh checks its default after receiving the score, without comparing the device clock. Concurrent popup requests use a generation counter and a serialized write queue. Only matching, verified snapshots can restore the popup. A missing or inconsistent registry prevents new score writes and cache display until retry. History flags only control the link panel. A failed Remote Config fetch hides history without blocking scoring. Toolbar calculations preserve zero and skip legacy bonus rules for split seasons without valid rule metadata.

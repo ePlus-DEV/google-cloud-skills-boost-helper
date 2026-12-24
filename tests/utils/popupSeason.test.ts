@@ -76,3 +76,12 @@ it("never reuses legacy rewards for a split season", () => {
     { points: 80, league: "B" },
   ]);
 });
+
+it("does not guess from conflicting active seasons, disabled defaults or ambiguous gaps", () => {
+  expect(defaultSeason([next, current])).toBeUndefined();
+  expect(defaultSeason([ended, { ...next, status: "ended" }])).toBeUndefined();
+  expect(defaultSeason([ended, { ...next, queryEnabled: false, isDefault: true }])).toBeUndefined();
+  expect(defaultSeason([{...next, isDefault: true}, {...current, isDefault: true}])).toBeUndefined();
+  expect(defaultSeason([{...next, status: "unknown"}])).toBeUndefined();
+  expect(defaultSeason([ended])).toBe(ended);
+});

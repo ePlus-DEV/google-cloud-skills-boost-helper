@@ -266,6 +266,7 @@ class FirebaseService {
 
       return activated;
     } catch (error) {
+      this.lastFetchAt = null;
       console.error("❌ [fetchConfig] Failed to fetch Remote Config:", error);
       return false;
     }
@@ -572,8 +573,12 @@ class FirebaseService {
     await this.ensureFetched();
     if (!this.lastFetchAt || this.remoteConfig.lastFetchStatus !== "success")
       return false;
-    const flag = getValue(this.remoteConfig, key);
-    return flag.getSource() === "remote" ? flag.asBoolean() : true;
+    try {
+      const flag = getValue(this.remoteConfig, key);
+      return flag.getSource() === "remote" ? flag.asBoolean() : true;
+    } catch {
+      return false;
+    }
   }
 
   /**

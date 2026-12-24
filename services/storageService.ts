@@ -41,6 +41,22 @@ async function getArcadeData(): Promise<ArcadeData | null> {
 }
 
 /**
+ * Derive the toolbar score without applying legacy bonuses to a split season.
+ * @param data - Original score with optional season rules.
+ * @param participating - Whether this account opted into Facilitator.
+ * @returns Display points, preserving explicit zero totals.
+ */
+function calculateToolbarScore(data: ArcadeData, participating: boolean): number {
+  const base = data.arcadePoints?.totalPoints ?? data.totalArcadePoints ?? 0;
+  const synced = syncFacilitatorRulesFromApi(data.facilitator);
+  if (!synced) resetFacilitatorRulesToFallback();
+  const eligible = synced || !data.season?.id || data.season.id === "2026";
+  const bonus = participating && eligible && data.facilitator?.bonusIncludedInTotal !== true && data.faciCounts
+    ? calculateFacilitatorBonus(data.faciCounts) : 0;
+  return (Number(base) || 0) + (Number(bonus) || 0);
+}
+
+/**
  * Saves the arcade data to storage.
  * Updates the active account's data or saves to legacy storage if no active account.
  * @param {ArcadeData} data - The arcade data to save.
@@ -52,27 +68,10 @@ async function saveArcadeData(data: ArcadeData): Promise<void> {
     lastUpdated: new Date().toISOString(),
   };
 
-  // Hydrate API-provided milestone rules before calculating badge bonus.
-  if (!syncFacilitatorRulesFromApi(updatedData.facilitator)) {
-    resetFacilitatorRulesToFallback();
-  }
-
   // Try to update active account first
   const activeAccount = await AccountService.getActiveAccount();
   if (activeAccount) {
-    // include facilitator only when the active account has it enabled
-    const includeFaci = Boolean(activeAccount.facilitatorProgram);
-    const basePoints =
-      updatedData.arcadePoints?.totalPoints ||
-      updatedData.totalArcadePoints ||
-      0;
-    const facilitatorBonus =
-      includeFaci &&
-      updatedData.facilitator?.bonusIncludedInTotal !== true &&
-      updatedData.faciCounts
-        ? calculateFacilitatorBonus(updatedData.faciCounts)
-        : 0;
-    const finalTotalPoints = basePoints + facilitatorBonus;
+    const finalTotalPoints = calculateToolbarScore(updatedData, Boolean(activeAccount.facilitatorProgram));
 
     // Preserve the API snapshot. The derived toolbar score must not replace
     // arcadePoints.totalPoints: popup rendering would add the bonus again.
@@ -90,14 +89,7 @@ async function saveArcadeData(data: ArcadeData): Promise<void> {
 
   // Fallback to legacy storage for backward compatibility
   // For legacy storage we don't have account flags. Do a best-effort: include facilitator if faciCounts exists.
-  const legacyBasePoints =
-    updatedData.arcadePoints?.totalPoints || updatedData.totalArcadePoints || 0;
-  const legacyFaciBonus =
-    updatedData.facilitator?.bonusIncludedInTotal !== true &&
-    updatedData.faciCounts
-      ? calculateFacilitatorBonus(updatedData.faciCounts)
-      : 0;
-  const legacyFinalTotal = legacyBasePoints + legacyFaciBonus;
+  const legacyFinalTotal = calculateToolbarScore(updatedData, true);
 
   // Keep the legacy snapshot as received so reopening the popup does not
   // compound previously applied Facilitator or Bonus Milestone points.
@@ -227,19 +219,11 @@ async function refreshBadgeForActiveAccount(): Promise<void> {
       includeFacilitator = Boolean(arcade.faciCounts);
     }
 
-    if (!syncFacilitatorRulesFromApi(arcade?.facilitator)) {
-      resetFacilitatorRulesToFallback();
+    if (!arcade) {
+      await clearBadge();
+      return;
     }
-
-    const basePoints =
-      arcade?.arcadePoints?.totalPoints || arcade?.totalArcadePoints || 0;
-    const faciBonus =
-      includeFacilitator && arcade?.facilitator?.bonusIncludedInTotal !== true
-        ? calculateFacilitatorBonus(arcade?.faciCounts)
-        : 0;
-    const finalPoints = (Number(basePoints) || 0) + (Number(faciBonus) || 0);
-
-    await updateExtensionBadge(finalPoints);
+    await updateExtensionBadge(calculateToolbarScore(arcade, includeFacilitator));
   } catch (e) {
     // Non-fatal
     // eslint-disable-next-line no-console

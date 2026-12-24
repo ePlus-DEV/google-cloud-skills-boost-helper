@@ -121,16 +121,20 @@ export async function getQueryableArcadeSeasons(): Promise<
     return [];
   const defaultId = (raw as { defaultSeasonId?: string | null })
     .defaultSeasonId;
-  if (defaultId === null) return [];
-  return (raw as { seasons: unknown[] }).seasons
+  if (defaultId !== undefined && (typeof defaultId !== "string" || !defaultId.trim())) return [];
+  const options = (raw as { seasons: unknown[] }).seasons
     .filter((item): item is ArcadeSeasonOption => {
       if (!item || typeof item !== "object") return false;
       const value = item as Record<string, unknown>;
       return (
         typeof value.id === "string" &&
         typeof value.name === "string" &&
+        typeof value.status === "string" &&
+        (value.visible === undefined || typeof value.visible === "boolean") &&
         typeof value.queryEnabled === "boolean"
       );
     })
     .map((item) => ({ ...item, isDefault: item.id === defaultId }));
+  if (defaultId && !options.some(item => item.isDefault)) return [];
+  return options;
 }

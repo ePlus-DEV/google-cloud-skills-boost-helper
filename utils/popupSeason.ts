@@ -13,7 +13,7 @@ function eligible(options: Option[]): Option[] {
     (s) =>
       s.queryEnabled &&
       s.visible !== false &&
-      s.status !== "scheduled" &&
+      ["active", "ended", "paused"].includes(s.status) &&
       s.id.trim() &&
       !/^2025(?:-|$)/.test(s.id),
   );
@@ -21,18 +21,20 @@ function eligible(options: Option[]): Option[] {
 }
 
 /**
- * Pick the Hub default season, preferring the flagged default, then the active season, then the first eligible season.
+ * Use a unique Hub default, a single active season or one unambiguous eligible season.
  *
  * @param options - Season options reported by the Hub registry.
  * @returns The default eligible season, or undefined when none is eligible.
  */
 export function defaultSeason(options: Option[]): Option | undefined {
   const choices = eligible(options);
-  return (
-    choices.find((s) => s.isDefault) ??
-    choices.find((s) => s.status === "active") ??
-    choices[0]
-  );
+  const defaults = options.filter(option => option.isDefault);
+  if (defaults.length) {
+    return defaults.length === 1 && choices.includes(defaults[0]) ? defaults[0] : undefined;
+  }
+  const active = choices.filter(option => option.status === "active");
+  if (active.length === 1) return active[0];
+  return choices.length === 1 ? choices[0] : undefined;
 }
 
 /**

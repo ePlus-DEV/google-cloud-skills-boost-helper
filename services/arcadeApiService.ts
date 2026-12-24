@@ -365,11 +365,13 @@ const ArcadeApiService = {
    * Fetch Arcade data exclusively through the signed v3 contract.
    * @param url - Public profile URL.
    * @param requestedSeason - Optional pinned season; omit to follow Hub defaults.
+   * @param applyRules - Defer global rule changes when the caller must verify the season first.
    * @returns The matching score response, or null if the request fails.
    */
   async fetchArcadeData(
     url: string,
     requestedSeason?: string,
+    applyRules = true,
   ): Promise<ArcadeData | null> {
     const endpoint = getArcadeEndpoint();
     if (!endpoint) return null;
@@ -426,6 +428,7 @@ const ArcadeApiService = {
     };
 
     if (!matchesRequestedArcadeSeason(data, normalizedSeason)) return null;
+    if (!applyRules) return data;
 
     try {
       if (!syncFacilitatorRulesFromApi(data.facilitator)) {

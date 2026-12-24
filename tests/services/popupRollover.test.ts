@@ -24,7 +24,7 @@ vi.mock("../../services/accountService", () => ({
   },
 }));
 vi.mock("../../services/storageService", () => ({
-  default: { refreshBadgeForActiveAccount: vi.fn() },
+  default: { refreshBadgeForActiveAccount: vi.fn(() => Promise.resolve()) },
 }));
 vi.mock("../../services/firebaseService", () => ({
   default: {
@@ -188,4 +188,28 @@ it("one popup follows 2026 → gap → S1 → gap → S2 without leaking scores,
   await Popup.refreshData();
   expect(panel.hidden).toBe(true);
   expect(readPopupText("arcade-points")).toBe("0");
+
+  // The season changes while the score request is pending.
+  index = 1;
+  hub.score.mockImplementationOnce(() => {
+    const previous = result(1);
+    index = 2;
+    return Promise.resolve(previous);
+  });
+  const writes = hub.save.mock.calls.length;
+  await Popup.refreshData();
+  expect(hub.save).toHaveBeenCalledTimes(writes);
+  expect(readPopupText("arcade-points")).toBe("0");
+
+  // Hub rolls back. Only the matching snapshot may be restored.
+  index = 1;
+  hub.score.mockResolvedValueOnce(null);
+  await Popup.refreshData();
+  expect(readPopupText("arcade-points")).toBe("31");
+  expect(readPopupText("current-level")).toContain("S1 league");
+  expect(hub.save).toHaveBeenCalledTimes(writes);
+  hub.history.mockRejectedValueOnce(new Error("remote timeout"));
+  await Popup.refreshData();
+  expect(panel.hidden).toBe(true);
+  expect(readPopupText("arcade-points")).toBe("31");
 });
