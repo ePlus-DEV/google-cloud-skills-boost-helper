@@ -12,4 +12,9 @@ function initializeBonusMilestoneControl(): void {
   mountBonusMilestoneControl();
 }
 
-initializeBonusMilestoneControl();
+// The independent React control can read and mutate real account bonuses.
+if (!(import.meta.env.DEV &&
+      import.meta.env.MODE === "development" &&
+      import.meta.env.WXT_ARCADE_SEASON_MOCK === "true")) {
+  initializeBonusMilestoneControl();
+}

@@ -20,37 +20,48 @@ it("switches six development scenarios in one popup without touching Hub or acco
     "text/html",
   ).body.innerHTML;
   await mountSeasonPreview("invalid");
-  const selector = document.querySelector<HTMLSelectElement>(
-    "#arcade-dev-season-preview select",
-  );
+  const choices = document.querySelectorAll<HTMLButtonElement>("#arcade-dev-season-preview button");
   const history = document.querySelector<HTMLInputElement>(
     "#arcade-dev-season-preview input",
   );
   const panel = document.getElementById("popup-arcade-season-panel");
-  if (!selector || !history || !panel)
+  if (!history || !panel)
     throw new Error("Missing preview controls");
-  expect(selector.value).toBe("2026");
-  expect(selector.options.length).toBe(6);
+  expect(choices.length).toBe(6);
+  expect(choices[0].getAttribute("aria-pressed")).toBe("true");
+  expect(document.getElementById("arcade-facilitator-points")).toBeNull();
   for (const [scenario, points, hidden] of [
     ["2026", "120", true],
     ["gap-2026", "120", true],
     ["2027-s1", "31", false],
     ["gap-2027-s1", "31", false],
     ["2027-s2", "0", false],
-    ["offline", "0", true],
+    ["offline", "—", true],
     ["2027-s1", "31", false],
   ] as const) {
-    selector.value = scenario;
-    selector.dispatchEvent(new Event("change"));
-    await vi.waitFor(() => expect(selector.disabled).toBe(false));
+    const choice = Array.from(choices).find(button => button.dataset.scenario === scenario);
+    if (!choice) throw new Error(`Missing scenario ${scenario}`);
+    choice.click();
+    await vi.waitFor(() => expect(history.disabled).toBe(false));
+    expect(choice.getAttribute("aria-pressed")).toBe("true");
     expect(document.getElementById("arcade-points")?.textContent).toBe(points);
     expect(panel.hidden).toBe(hidden);
-    if (!hidden)
-      expect(panel.textContent).toContain(scenario.replace("gap-", ""));
+    if (scenario.endsWith("s1")) {
+      expect(panel.textContent).toContain("2027 · Season 1");
+      expect(document.getElementById("current-level")?.textContent).toContain("Silver");
+      expect(document.getElementById("next-level")?.textContent).toContain("9");
+    }
+    if (scenario === "2027-s2") {
+      expect(panel.textContent).toContain("2027 · Season 2");
+      expect(document.getElementById("current-level")?.textContent).toContain("Tiers pending");
+    }
+    if (scenario.startsWith("gap-")) {
+      expect(document.querySelector("#arcade-dev-season-preview [role=status]")?.textContent).toContain("Ended");
+    }
   }
   history.checked = false;
   history.dispatchEvent(new Event("change"));
-  await vi.waitFor(() => expect(selector.disabled).toBe(false));
+  await vi.waitFor(() => expect(history.disabled).toBe(false));
   expect(panel.hidden).toBe(true);
   expect(network).not.toHaveBeenCalled();
   expect(await fakeBrowser.storage.local.get(null)).toEqual(before);
