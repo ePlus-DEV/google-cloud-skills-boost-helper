@@ -13,6 +13,35 @@ function assignBrowserLocation(targetUrl: string): void {
   vi.stubGlobal("location", new URL(targetUrl));
 }
 
+/**
+ * Mock solution search so lab processing resolves one matched solution post.
+ *
+ * @returns Spy for the solutions API fetch.
+ */
+function mockMatchedSolutionSearch() {
+  const matchedPost = {
+    id: "post-late-anchor",
+    title: "Sample Lab GSP100",
+    url: "https://eplus.dev/sample-lab-gsp100",
+    slug: "sample-lab-gsp100",
+    datePublished: "",
+  };
+  vi.spyOn(SearchService, "extractQueryText").mockReturnValue("Sample Lab");
+  vi.spyOn(SearchService, "createCombinedQuery").mockReturnValue(
+    "Sample Lab GSP100",
+  );
+  vi.spyOn(SearchService, "createSolutionMatchQuery").mockReturnValue(
+    "Sample Lab GSP100",
+  );
+  vi.spyOn(SearchService, "findBestMatch").mockReturnValue({
+    url: matchedPost.url,
+    title: matchedPost.title,
+  });
+  return vi
+    .spyOn(ApiClient, "fetchPostsOfPublication")
+    .mockImplementation(() => Promise.resolve([matchedPost]));
+}
+
 describe("LabService", () => {
   beforeEach(() => {
     document.body.innerHTML = "";
@@ -213,6 +242,62 @@ describe("LabService", () => {
           .querySelector(".eplus-lab-solution")
           ?.querySelector("#lab-solution-btn"),
       ).not.toBeNull();
+    });
+
+    it("injects the solution when the lab anchor renders after load", async () => {
+      vi.useFakeTimers();
+      assignBrowserLocation("https://www.skills.google/games/10/labs/30");
+      document.body.innerHTML = "<main>Loading lab</main>";
+      const fetchPostsSpy = mockMatchedSolutionSearch();
+
+      await LabService.processLabPage();
+      expect(document.querySelectorAll(".eplus-lab-solution")).toHaveLength(0);
+      expect(fetchPostsSpy).not.toHaveBeenCalled();
+
+      document.body.innerHTML = '<h2 id="step1">Overview</h2>';
+      await vi.advanceTimersByTimeAsync(500);
+
+      expect(fetchPostsSpy).toHaveBeenCalledTimes(1);
+      expect(document.querySelectorAll(".eplus-lab-solution")).toHaveLength(1);
+      expect(
+        document
+          .querySelector(".eplus-lab-solution")
+          ?.querySelector("#lab-solution-btn"),
+      ).not.toBeNull();
+    });
+
+    it("gives up quietly when the lab anchor never renders", async () => {
+      vi.useFakeTimers();
+      assignBrowserLocation("https://www.skills.google/games/10/labs/31");
+      document.body.innerHTML = "<main>Loading lab</main>";
+      const fetchPostsSpy = mockMatchedSolutionSearch();
+
+      await LabService.processLabPage();
+      await vi.advanceTimersByTimeAsync(16_000);
+
+      expect(document.querySelectorAll(".eplus-lab-solution")).toHaveLength(0);
+      expect(fetchPostsSpy).not.toHaveBeenCalled();
+
+      // The bounded wait has ended, so a late anchor no longer injects.
+      document.body.innerHTML = '<h2 id="step1">Overview</h2>';
+      await vi.advanceTimersByTimeAsync(500);
+      expect(document.querySelectorAll(".eplus-lab-solution")).toHaveLength(0);
+      expect(fetchPostsSpy).not.toHaveBeenCalled();
+    });
+
+    it("cancels the anchor wait when the route changes", async () => {
+      vi.useFakeTimers();
+      assignBrowserLocation("https://www.skills.google/games/10/labs/32");
+      document.body.innerHTML = "<main>Loading lab</main>";
+      const fetchPostsSpy = mockMatchedSolutionSearch();
+
+      await LabService.processLabPage();
+      assignBrowserLocation("https://www.skills.google/games/10/labs/33");
+      document.body.innerHTML = '<h2 id="step1">Overview</h2>';
+      await vi.advanceTimersByTimeAsync(500);
+
+      expect(document.querySelectorAll(".eplus-lab-solution")).toHaveLength(0);
+      expect(fetchPostsSpy).not.toHaveBeenCalled();
     });
   });
 });

@@ -244,7 +244,10 @@ export default defineBackground(() => {
       if (typeof gameId !== "string" || !/^[0-9]{1,12}$/.test(gameId)) {
         return Promise.resolve(null);
       }
-      return lookupArcadeAccessCode(gameId).catch((error) => {
+      return lookupArcadeAccessCode(gameId, {
+        // Only an explicit boolean true may bypass the fresh-cache window.
+        forceRefresh: request.forceRefresh === true,
+      }).catch((error) => {
         console.debug("Failed to resolve Arcade Access Code:", error);
         return null;
       });

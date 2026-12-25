@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### :bug: Bug Fixes
+
+- Re-lookup the Arcade game Access Code when the Join dialog opens and no code is active yet, bypassing the 30-minute crawler cache with throttled forced refreshes so pages opened before a code was published no longer need a reload.
+- Wait for the lab outline anchor and query text to render (bounded `MutationObserver` wait) before injecting the Solution action, instead of giving up when lab content mounts asynchronously.
+
 ## [1.3.6] - 2026-11-03
 
 ### :sparkles: Features
