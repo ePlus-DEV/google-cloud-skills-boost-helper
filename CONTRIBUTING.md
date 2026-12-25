@@ -86,6 +86,14 @@ yarn build            # Production Chrome build
 
 ---
 
+## Permission review before merge and release
+
+- Remember the 1.3.6 incident. Chrome disabled existing installations pending consent after the update expanded site access. A successful build, store review or clean install cannot establish upgrade safety.
+- Before merging changes that can affect permissions and before every release tag, compare each production ZIP's generated manifest with the last version actually published for that browser. Record both versions and the diff (including no changes) in the PR. Check required and optional permissions, host permissions, content script matches and exclusions, and runtime site registrations. Include domain aliases, schemes and wildcards.
+- For expanded access, document the feature, minimum scope, alternatives and behavior if denied. Prefer optional access requested on user action when feasible. Never silently promote optional access to required access.
+- Test an in-place upgrade with the same extension ID on each affected browser. Keep the previous installation and its data. Record warnings, enabled state, retained settings and feature behavior after consent or refusal. Use Chrome's [permission warning guidelines](https://developer.chrome.com/docs/extensions/develop/concepts/permission-warnings).
+- Block merge and tagging if the baseline or required checks are missing. If users may face a new prompt or disablement, explain the impact to the maintainer and obtain explicit approval for that risk before proceeding. Prepare release notes and a user notice with the reason, affected sites, reactivation steps and rollback plan. General release approval alone does not cover an undisclosed permission change.
+
 ## Building for Release
 
 ```bash
