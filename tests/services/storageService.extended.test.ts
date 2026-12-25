@@ -18,6 +18,7 @@ vi.mock("../../services/runtimeMessage", () => ({
   default: vi.fn().mockRejectedValue(new Error("no runtime")),
 }));
 
+import sendRuntimeMessage from "../../services/runtimeMessage";
 import AccountService from "../../services/accountService";
 
 beforeEach(() => {
@@ -262,4 +263,126 @@ describe("StorageService.saveSearchFeatureEnabled - fallback", () => {
     const stored = await fakeBrowser.storage.local.get("enableSearchFeature");
     expect(stored.enableSearchFeature).toBe(true);
   });
+});
+
+// ─── badge fallback and formatting regressions ────────────────────────────────
+
+describe("StorageService badge fallback and formatting", () => {
+  it("falls back to direct browser.action when sendRuntimeMessage returns null", async () => {
+    const runtimeMessageModule = await import("../../services/runtimeMessage");
+    vi.mocked(runtimeMessageModule.default).mockResolvedValueOnce(null);
+
+    const setBadgeText = vi.fn();
+    const setBadgeBackgroundColor = vi.fn();
+    vi.stubGlobal("browser", {
+      action: { setBadgeText, setBadgeBackgroundColor },
+    });
+
+    vi.mocked(AccountService.getActiveAccount).mockResolvedValueOnce({
+      id: "acc1",
+      name: "Test",
+      profileUrl: "https://www.skills.google/public_profiles/abc",
+      createdAt: new Date().toISOString(),
+      lastUsed: new Date().toISOString(),
+      facilitatorProgram: false,
+      arcadeData: { totalArcadePoints: 10500 },
+    });
+    vi.mocked(AccountService.getSettings).mockResolvedValueOnce({
+      enableSearchFeature: true,
+      showBadge: true,
+    });
+
+    await StorageService.refreshBadgeForActiveAccount();
+
+    expect(setBadgeText).toHaveBeenCalledWith({ text: "10k" });
+    expect(setBadgeBackgroundColor).toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("clears badge via browser.action when no active or legacy data and runtime returns null", async () => {
+    const runtimeMessageModule = await import("../../services/runtimeMessage");
+    vi.mocked(runtimeMessageModule.default).mockResolvedValueOnce(null);
+
+    const setBadgeText = vi.fn();
+    vi.stubGlobal("browser", {
+      action: { setBadgeText },
+    });
+
+    vi.mocked(AccountService.getActiveAccount).mockResolvedValueOnce(null);
+
+    await StorageService.refreshBadgeForActiveAccount();
+
+    expect(setBadgeText).toHaveBeenCalledWith({ text: "" });
+    vi.unstubAllGlobals();
+  });
+
+  it("falls back to legacy arcadeData when refreshing badge without active account", async () => {
+    const runtimeMessageModule = await import("../../services/runtimeMessage");
+    vi.mocked(runtimeMessageModule.default).mockResolvedValueOnce(null);
+
+    const setBadgeText = vi.fn();
+    vi.stubGlobal("browser", {
+      action: { setBadgeText },
+    });
+
+    vi.mocked(AccountService.getActiveAccount).mockResolvedValueOnce(null);
+    vi.mocked(AccountService.getSettings).mockResolvedValueOnce({
+      enableSearchFeature: true,
+      showBadge: true,
+    });
+    await fakeBrowser.storage.local.set({
+      arcadeData: { totalArcadePoints: 1_500_000 },
+    });
+
+    await StorageService.refreshBadgeForActiveAccount();
+
+    expect(setBadgeText).toHaveBeenCalledWith({ text: "1M+" });
+    vi.unstubAllGlobals();
+  });
+});
+
+it("keeps split season zero on save and toolbar refresh despite a legacy total and bonus", async () => {
+  const arcadeData = {
+    season: {
+      id: "2027-s2",
+      name: "S2",
+      startsAt: "",
+      endsAt: "",
+      endsAtTimestamp: "",
+      timezone: "UTC",
+      status: "active" as const,
+      earningOpen: true,
+      queryEnabled: true,
+      visible: true,
+      rulesetStatus: "pending",
+      tiers: [],
+    },
+    arcadePoints: { totalPoints: 0 },
+    totalArcadePoints: 120,
+    faciCounts: { bonusMilestonePoints: 10 },
+  };
+  vi.mocked(AccountService.getActiveAccount).mockResolvedValue({
+    id: "new",
+    name: "Test",
+    profileUrl: "https://www.skills.google/public_profiles/new",
+    createdAt: "2026-01-01",
+    lastUsed: "2026-12-20",
+    facilitatorProgram: true,
+    arcadeData,
+  });
+  vi.mocked(AccountService.getSettings).mockResolvedValue({
+    enableSearchFeature: true,
+    showBadge: true,
+  });
+  await StorageService.saveArcadeData(arcadeData);
+  await StorageService.refreshBadgeForActiveAccount();
+  expect(sendRuntimeMessage).toHaveBeenCalledTimes(2);
+  expect(sendRuntimeMessage).toHaveBeenNthCalledWith(
+    1,
+    expect.objectContaining({ type: "setBadge", text: "0" }),
+  );
+  expect(sendRuntimeMessage).toHaveBeenNthCalledWith(
+    2,
+    expect.objectContaining({ type: "setBadge", text: "0" }),
+  );
 });

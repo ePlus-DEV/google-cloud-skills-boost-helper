@@ -2,6 +2,43 @@
  * DOM utility functions for common DOM operations
  */
 
+/**
+ * Escape HTML special characters before interpolating untrusted text into HTML markup.
+ *
+ * @param rawText - Untrusted string value to escape.
+ * @returns Escaped HTML-safe string.
+ */
+export function escapeHtmlContent(rawText: string): string {
+  return String(rawText)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/**
+ * Return an image URL only when it uses an approved, safe scheme.
+ *
+ * @param value - Candidate image URL from profile or badge metadata.
+ * @returns Safe trimmed URL, or an empty string when rejected.
+ */
+export function sanitizeProfileImageUrl(value?: string | null): string {
+  if (!value) return "";
+  const normalized = value.trim();
+  if (/^data:image\/(?:avif|gif|jpe?g|png|webp);base64,/iu.test(normalized)) {
+    return normalized;
+  }
+  try {
+    const parsed = new URL(normalized);
+    return ["http:", "https:", "blob:"].includes(parsed.protocol)
+      ? normalized
+      : "";
+  } catch {
+    return "";
+  }
+}
+
 export const DOMUtils = {
   /**
    * Get element by ID with type casting

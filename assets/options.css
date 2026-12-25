@@ -18,10 +18,50 @@ body {
   }
 
   #markdown-container,
-  #options-sections > div {
+  #options-sections > div,
+  #notification-preferences-section > div {
     background: rgba(15, 23, 42, 0.92) !important;
     border-color: rgba(71, 85, 105, 0.55) !important;
     box-shadow: 0 14px 35px rgba(2, 6, 23, 0.45) !important;
+  }
+
+  #notification-preferences-section [class*="bg-white"],
+  #notification-preferences-section [class*="bg-gray-"],
+  #notification-preferences-section [class*="bg-blue-100"] {
+    background: rgba(30, 41, 59, 0.72) !important;
+  }
+
+  #notification-preferences-section [class*="bg-amber-"] {
+    background: rgba(120, 53, 15, 0.55) !important;
+  }
+
+  #notification-preferences-section h3,
+  #notification-preferences-section h4 {
+    color: #f1f5f9 !important;
+  }
+
+  #notification-preferences-section p,
+  #notification-preferences-section span.text-gray-700 {
+    color: #cbd5e1 !important;
+  }
+
+  #notification-preferences-section [class*="text-blue-"] {
+    color: #93c5fd !important;
+  }
+
+  #notification-preferences-section [class*="text-amber-"] {
+    color: #fde68a !important;
+  }
+
+  #notification-preferences-section [class*="border-blue-"] {
+    border-color: rgba(71, 85, 105, 0.55) !important;
+  }
+
+  #notification-preferences-section
+    .divide-blue-100
+    > :not([hidden])
+    ~ :not([hidden]) {
+    border-color: rgba(71, 85, 105, 0.55) !important;
   }
 
   /* Important Announcement header/content colors (outside .prose) */
@@ -91,12 +131,16 @@ body {
     color: #a5b4fc !important;
   }
 
-  #add-account-modal {
+  #add-account-modal,
+  #import-accounts-modal,
+  #edit-account-modal {
     background: rgba(2, 6, 23, 0.78) !important;
   }
 
-  /* Add Account modal: explicit dark-mode palette to avoid light cards */
-  #add-account-modal > div {
+  /* Options modals: explicit dark-mode palette to avoid light cards */
+  #add-account-modal > div,
+  #import-accounts-modal > div,
+  #edit-account-modal > div {
     background: linear-gradient(180deg, #0f172a 0%, #111827 100%) !important;
     border: 1px solid rgba(71, 85, 105, 0.65) !important;
     box-shadow: 0 18px 45px rgba(2, 6, 23, 0.58) !important;
@@ -107,18 +151,28 @@ body {
   #add-account-modal h5,
   #add-account-modal h6,
   #add-account-modal label,
-  #add-account-modal strong {
+  #add-account-modal strong,
+  #import-accounts-modal h3,
+  #import-accounts-modal label,
+  #edit-account-modal h3,
+  #edit-account-modal label {
     color: #f1f5f9 !important;
   }
 
   #add-account-modal p,
   #add-account-modal li,
   #add-account-modal .text-sm,
-  #add-account-modal .text-xs {
+  #add-account-modal .text-xs,
+  #import-accounts-modal p,
+  #import-accounts-modal .text-xs,
+  #edit-account-modal p,
+  #edit-account-modal .text-xs {
     color: #cbd5e1 !important;
   }
 
-  #add-account-modal [class*="text-white"] {
+  #add-account-modal [class*="text-white"],
+  #import-accounts-modal [class*="text-white"],
+  #edit-account-modal [class*="text-white"] {
     color: #f8fafc !important;
   }
 
@@ -135,15 +189,44 @@ body {
   }
 
   #add-account-modal input,
-  #add-account-modal textarea {
+  #add-account-modal textarea,
+  #import-accounts-modal input,
+  #import-accounts-modal textarea,
+  #edit-account-modal input,
+  #edit-account-modal textarea {
     background: rgba(2, 6, 23, 0.72) !important;
     border-color: rgba(100, 116, 139, 0.65) !important;
     color: #e2e8f0 !important;
   }
 
   #add-account-modal input::placeholder,
-  #add-account-modal textarea::placeholder {
+  #add-account-modal textarea::placeholder,
+  #import-accounts-modal input::placeholder,
+  #import-accounts-modal textarea::placeholder,
+  #edit-account-modal input::placeholder,
+  #edit-account-modal textarea::placeholder {
     color: #94a3b8 !important;
+  }
+
+  #import-accounts-modal #cancel-import-btn,
+  #import-accounts-modal #close-import-modal-btn,
+  #edit-account-modal #cancel-edit-btn,
+  #edit-account-modal #close-edit-modal-btn {
+    color: #cbd5e1 !important;
+  }
+
+  #import-accounts-modal #cancel-import-btn {
+    background: rgba(51, 65, 85, 0.85) !important;
+    border: 1px solid rgba(100, 116, 139, 0.55) !important;
+  }
+
+  #import-accounts-modal #close-import-modal-btn:hover,
+  #edit-account-modal #close-edit-modal-btn:hover {
+    color: #f8fafc !important;
+  }
+
+  #edit-account-modal [class*="text-indigo-"] {
+    color: #a5b4fc !important;
   }
 
   #add-account-modal #cancel-add-account-btn {

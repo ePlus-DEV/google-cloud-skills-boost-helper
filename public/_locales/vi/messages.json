@@ -979,5 +979,89 @@
   },
   "bonusMilestoneError": {
     "message": "Không thể cập nhật Bonus Milestone. Vui lòng thử lại."
+  },
+  "arcadeCodeTitle": {
+    "message": "Mã tham gia Arcade"
+  },
+  "arcadeCodeFill": {
+    "message": "Điền mã"
+  },
+  "arcadeCodeFilled": {
+    "message": "Đã điền mã. Kiểm tra lại rồi bấm Join."
+  },
+  "arcadeCodeReview": {
+    "message": "Hãy kiểm tra mã trước khi tham gia; Google sẽ xác thực."
+  },
+  "arcadeCodeFromLink": {
+    "message": "Từ liên kết (chưa xác minh)"
+  },
+  "arcadeCodeFromCache": {
+    "message": "Dữ liệu bộ nhớ đệm của Arcade crawler"
+  },
+  "arcadeCodeFromCrawler": {
+    "message": "Gợi ý từ Arcade crawler công khai"
+  },
+  "arcadeCodeViewMonthlyLabs": {
+    "message": "Xem hoạt động tháng này"
+  },
+  "changelogPageTitle": {
+    "message": "Có gì mới - Google Cloud Skills Boost Helper"
+  },
+  "descriptionEnableEplusSearch": {
+    "message": "Bao gồm tìm kiếm ePlus trong các tùy chọn tìm kiếm nhanh."
+  },
+  "totalPoints": {
+    "message": "Tổng điểm"
+  },
+  "totalLabel": {
+    "message": "Tổng cộng:"
+  },
+  "themeModalTitle": {
+    "message": "Chọn giao diện"
+  },
+  "themeModalSubtitle": {
+    "message": "Tự động lưu"
+  },
+  "themeCustomPaletteTitle": {
+    "message": "Bảng màu tùy chỉnh"
+  },
+  "themeNameDark": {
+    "message": "Tối"
+  },
+  "themeNameLight": {
+    "message": "Sáng"
+  },
+  "themeNameOcean": {
+    "message": "Đại dương"
+  },
+  "themeNameSunset": {
+    "message": "Hoàng hôn"
+  },
+  "themeNameForest": {
+    "message": "Rừng xanh"
+  },
+  "themeNameViolet": {
+    "message": "Tím"
+  },
+  "themeNameMidnight": {
+    "message": "Nửa đêm"
+  },
+  "themeNameRose": {
+    "message": "Hoa hồng"
+  },
+  "themeNameCustom": {
+    "message": "Tùy chỉnh"
+  },
+  "messageUpdateNotificationsEnabled": {
+    "message": "Đã bật thông báo cập nhật Có gì mới"
+  },
+  "messageUpdateNotificationsDisabled": {
+    "message": "Đã tắt thông báo cập nhật Có gì mới"
+  },
+  "statusComingSoon": {
+    "message": "Sắp ra mắt"
+  },
+  "descriptionPushNotificationsPlanned": {
+    "message": "Thông báo đẩy trên trình duyệt dự kiến sẽ có trong bản cập nhật sắp tới."
   }
 }

@@ -3,6 +3,12 @@ import UpdateNotificationService from "../../services/updateNotificationService"
 import { MARKDOWN_CONFIG } from "../../utils/config";
 import { isFirefox } from "../../services/browserService";
 
+/**
+ * Looks up a localized i18n message string by key, falling back to the key name.
+ *
+ * @param key - Message catalog key defined in `public/_locales`.
+ * @returns Localized message text or `key` when unavailable.
+ */
 function getMessage(key: string): string {
   try {
     const lookupMessage = browser.i18n.getMessage as unknown as (
@@ -16,6 +22,9 @@ function getMessage(key: string): string {
 
 document.title = getMessage("changelogPageTitle");
 
+/**
+ * Replaces text content of all elements carrying `[data-i18n]` attributes with localized strings.
+ */
 function localizeElements(): void {
   for (const element of document.querySelectorAll<HTMLElement>("[data-i18n]")) {
     const key = element.dataset.i18n;
@@ -25,7 +34,16 @@ function localizeElements(): void {
   }
 }
 
-function showToast(message: string, type: "success" | "error" = "success"): void {
+/**
+ * Displays a temporary toast banner inside the changelog page for preference save feedback.
+ *
+ * @param message - Text to show inside the toast notification.
+ * @param type - Visual variant selecting success or error styling and ARIA role.
+ */
+function showToast(
+  message: string,
+  type: "success" | "error" = "success",
+): void {
   document.getElementById("changelog-preference-toast")?.remove();
 
   const toast = document.createElement("div");
@@ -37,7 +55,10 @@ function showToast(message: string, type: "success" | "error" = "success"): void
   }`;
 
   const icon = document.createElement("i");
-  icon.className = type === "success" ? "fa-solid fa-circle-check" : "fa-solid fa-circle-exclamation";
+  icon.className =
+    type === "success"
+      ? "fa-solid fa-circle-check"
+      : "fa-solid fa-circle-exclamation";
   icon.setAttribute("aria-hidden", "true");
 
   const label = document.createElement("span");
@@ -48,10 +69,22 @@ function showToast(message: string, type: "success" | "error" = "success"): void
   window.setTimeout(() => toast.remove(), 3000);
 }
 
+/**
+ * Reads a named query parameter from the current changelog page URL.
+ *
+ * @param name - Query parameter key to look up.
+ * @returns Parameter value if present, or `null`.
+ */
 function getQueryParam(name: string): string | null {
   return new URLSearchParams(window.location.search).get(name);
 }
 
+/**
+ * Converts heading text into an anchor-safe lowercase kebab-case identifier.
+ *
+ * @param value - Raw heading string to convert.
+ * @returns Normalized slug identifier.
+ */
 function slugify(value: string): string {
   return value
     .toLowerCase()
@@ -59,6 +92,9 @@ function slugify(value: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+/**
+ * Assigns stable IDs, click-to-copy deep links, and initial scroll handling to changelog headings.
+ */
 function addHeadingIds(): void {
   const markdownContent = document.querySelector(".markdown-content");
   if (!markdownContent) return;
@@ -115,6 +151,11 @@ function addHeadingIds(): void {
   }, 400);
 }
 
+/**
+ * Builds the changelog update-notification preference banner card.
+ *
+ * @returns Newly constructed section element for `#changelog-update-preference`.
+ */
 function createUpdatePreferenceCard(): HTMLElement {
   const card = document.createElement("section");
   card.id = "changelog-update-preference";
@@ -128,7 +169,7 @@ function createUpdatePreferenceCard(): HTMLElement {
         </div>
         <div>
           <h2 id="changelog-preference-heading" class="font-semibold text-gray-900">
-            ${getMessage("labelEnableNotifications")}
+            ${getMessage("changelogWhatsNew")}
           </h2>
           <p class="mt-1 text-sm text-gray-600">
             ${getMessage("changelogLatestUpdates")}
@@ -148,6 +189,11 @@ function createUpdatePreferenceCard(): HTMLElement {
   return card;
 }
 
+/**
+ * Updates the update-notification checkbox and its accessible status label.
+ *
+ * @param enabled - Whether update notifications are currently enabled.
+ */
 function renderPreference(enabled: boolean): void {
   const toggle = document.getElementById(
     "changelog-preference-toggle",
@@ -161,6 +207,11 @@ function renderPreference(enabled: boolean): void {
   }
 }
 
+/**
+ * Mounts the update-notification preference card and wires storage synchronization on change.
+ *
+ * @returns Promise resolved after initial toggle state is rendered.
+ */
 async function initializeUpdatePreference(): Promise<void> {
   const configuredContainer = document.getElementById(
     MARKDOWN_CONFIG.DEFAULT_CONTAINER_ID,
@@ -168,7 +219,11 @@ async function initializeUpdatePreference(): Promise<void> {
   const container =
     configuredContainer ?? document.getElementById("changelog-content");
   const parent = container?.parentElement;
-  if (!parent || !container || document.getElementById("changelog-update-preference")) {
+  if (
+    !parent ||
+    !container ||
+    document.getElementById("changelog-update-preference")
+  ) {
     return;
   }
 
@@ -186,8 +241,8 @@ async function initializeUpdatePreference(): Promise<void> {
       renderPreference(toggle.checked);
       showToast(
         toggle.checked
-          ? getMessage("messageNotificationsEnabled")
-          : getMessage("messageNotificationsDisabled"),
+          ? getMessage("messageUpdateNotificationsEnabled")
+          : getMessage("messageUpdateNotificationsDisabled"),
       );
     } catch (error) {
       console.debug("Failed to save changelog preference:", error);
@@ -199,6 +254,11 @@ async function initializeUpdatePreference(): Promise<void> {
   });
 }
 
+/**
+ * Fetches and renders remote changelog markdown content or displays a localized error fallback.
+ *
+ * @returns Promise resolved once markdown rendering settles.
+ */
 async function loadChangelog(): Promise<void> {
   const preferredId = MARKDOWN_CONFIG.DEFAULT_CONTAINER_ID;
   const containerId =
@@ -223,6 +283,9 @@ async function loadChangelog(): Promise<void> {
   window.setTimeout(addHeadingIds, 100);
 }
 
+/**
+ * Configures the back link, version pill, and version-specific page title when provided.
+ */
 function initializeNavigation(): void {
   const backButton = document.getElementById("back-button");
   const backLabel = backButton?.querySelector("span");
@@ -235,9 +298,15 @@ function initializeNavigation(): void {
   const version = getQueryParam("version");
   const versionBadge = document.getElementById("version-number");
   if (versionBadge) versionBadge.textContent = version ? `v${version}` : "";
-  if (version) document.title = `${getMessage("changelogWhatsNew")} - v${version}`;
+  if (version)
+    document.title = `${getMessage("changelogWhatsNew")} - v${version}`;
 }
 
+/**
+ * Reveals the browser-appropriate store review badge based on the runtime environment.
+ *
+ * @returns Promise resolved after updating store badge visibility.
+ */
 async function showBrowserStoreBadge(): Promise<void> {
   const firefox = await isFirefox();
   document
@@ -250,6 +319,15 @@ async function showBrowserStoreBadge(): Promise<void> {
 
 localizeElements();
 initializeNavigation();
-void initializeUpdatePreference();
-void loadChangelog();
-void showBrowserStoreBadge();
+initializeUpdatePreference().catch((error) => {
+  console.debug(
+    "Failed to initialize changelog notification preference:",
+    error,
+  );
+});
+loadChangelog().catch((error) => {
+  console.debug("Failed to load changelog page:", error);
+});
+showBrowserStoreBadge().catch((error) => {
+  console.debug("Failed to determine browser store badge:", error);
+});

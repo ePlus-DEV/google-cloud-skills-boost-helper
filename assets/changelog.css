@@ -424,6 +424,29 @@ a:focus-visible {
     color: #a5b4fc !important;
   }
 
+  #changelog-update-preference {
+    background: rgba(15, 23, 42, 0.92) !important;
+    border-color: rgba(59, 130, 246, 0.35) !important;
+    box-shadow: 0 10px 28px rgba(2, 6, 23, 0.4) !important;
+  }
+
+  #changelog-update-preference .bg-blue-100 {
+    background: rgba(30, 58, 138, 0.45) !important;
+  }
+
+  #changelog-update-preference .text-blue-600 {
+    color: #93c5fd !important;
+  }
+
+  #changelog-update-preference #changelog-preference-heading {
+    color: #f8fafc !important;
+  }
+
+  #changelog-update-preference p,
+  #changelog-update-preference #changelog-preference-status {
+    color: #cbd5e1 !important;
+  }
+
   ::-webkit-scrollbar-track {
     background: #2d3748;
   }

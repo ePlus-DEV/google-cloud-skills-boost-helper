@@ -1,6 +1,10 @@
 import type { ArcadeData } from "../types";
 import AccountService from "./accountService";
-import { calculateFacilitatorBonus } from "./facilitatorService";
+import {
+  calculateFacilitatorBonus,
+  resetFacilitatorRulesToFallback,
+  syncFacilitatorRulesFromApi,
+} from "./facilitatorService";
 import sendRuntimeMessage from "./runtimeMessage";
 import { UI_COLORS } from "../utils/config";
 import { canonicalizeProfileUrl } from "../utils/profileUrl";
@@ -37,6 +41,30 @@ async function getArcadeData(): Promise<ArcadeData | null> {
 }
 
 /**
+ * Derive the toolbar score without applying legacy bonuses to a split season.
+ * @param data - Original score with optional season rules.
+ * @param participating - Whether this account opted into Facilitator.
+ * @returns Display points, preserving explicit zero totals.
+ */
+function calculateToolbarScore(
+  data: ArcadeData,
+  participating: boolean,
+): number {
+  const base = data.arcadePoints?.totalPoints ?? data.totalArcadePoints ?? 0;
+  const synced = syncFacilitatorRulesFromApi(data.facilitator);
+  if (!synced) resetFacilitatorRulesToFallback();
+  const eligible = synced || !data.season?.id || data.season.id === "2026";
+  const bonus =
+    participating &&
+    eligible &&
+    data.facilitator?.bonusIncludedInTotal !== true &&
+    data.faciCounts
+      ? calculateFacilitatorBonus(data.faciCounts)
+      : 0;
+  return (Number(base) || 0) + (Number(bonus) || 0);
+}
+
+/**
  * Saves the arcade data to storage.
  * Updates the active account's data or saves to legacy storage if no active account.
  * @param {ArcadeData} data - The arcade data to save.
@@ -51,19 +79,10 @@ async function saveArcadeData(data: ArcadeData): Promise<void> {
   // Try to update active account first
   const activeAccount = await AccountService.getActiveAccount();
   if (activeAccount) {
-    // include facilitator only when the active account has it enabled
-    const includeFaci = Boolean(activeAccount.facilitatorProgram);
-    const basePoints =
-      updatedData.arcadePoints?.totalPoints ||
-      updatedData.totalArcadePoints ||
-      0;
-    const facilitatorBonus =
-      includeFaci &&
-      updatedData.facilitator?.bonusIncludedInTotal !== true &&
-      updatedData.faciCounts
-        ? calculateFacilitatorBonus(updatedData.faciCounts)
-        : 0;
-    const finalTotalPoints = basePoints + facilitatorBonus;
+    const finalTotalPoints = calculateToolbarScore(
+      updatedData,
+      Boolean(activeAccount.facilitatorProgram),
+    );
 
     // Preserve the API snapshot. The derived toolbar score must not replace
     // arcadePoints.totalPoints: popup rendering would add the bonus again.
@@ -81,14 +100,7 @@ async function saveArcadeData(data: ArcadeData): Promise<void> {
 
   // Fallback to legacy storage for backward compatibility
   // For legacy storage we don't have account flags. Do a best-effort: include facilitator if faciCounts exists.
-  const legacyBasePoints =
-    updatedData.arcadePoints?.totalPoints || updatedData.totalArcadePoints || 0;
-  const legacyFaciBonus =
-    updatedData.facilitator?.bonusIncludedInTotal !== true &&
-    updatedData.faciCounts
-      ? calculateFacilitatorBonus(updatedData.faciCounts)
-      : 0;
-  const legacyFinalTotal = legacyBasePoints + legacyFaciBonus;
+  const legacyFinalTotal = calculateToolbarScore(updatedData, true);
 
   // Keep the legacy snapshot as received so reopening the popup does not
   // compound previously applied Facilitator or Bonus Milestone points.
@@ -103,9 +115,43 @@ async function saveArcadeData(data: ArcadeData): Promise<void> {
   }
 }
 
+type ExtensionActionApi = {
+  setBadgeText: (details: { text: string }) => void | Promise<void>;
+  setBadgeBackgroundColor?: (details: {
+    color: string;
+  }) => void | Promise<void>;
+};
+
 /**
- * Try to set extension action badge text and color in a robust way.
- * Tries `browser.action` then `chrome.action` and logs for debugging.
+ * Resolve the browser or chrome extension action API when directly accessible.
+ *
+ * @returns Action API handle or null when unavailable in the current context.
+ */
+function resolveExtensionActionApi(): ExtensionActionApi | null {
+  const root = globalThis as unknown as {
+    browser?: { action?: ExtensionActionApi };
+    chrome?: { action?: ExtensionActionApi };
+  };
+  if (
+    root.browser?.action &&
+    typeof root.browser.action.setBadgeText === "function"
+  ) {
+    return root.browser.action;
+  }
+  if (
+    root.chrome?.action &&
+    typeof root.chrome.action.setBadgeText === "function"
+  ) {
+    return root.chrome.action;
+  }
+  return null;
+}
+
+/**
+ * Try to set extension action badge text and color, preferring the background
+ * worker from UI pages and direct action APIs when running in the background.
+ *
+ * @param totalPoints - Calculated total points to display on the toolbar badge.
  */
 async function updateExtensionBadge(totalPoints: number): Promise<void> {
   const enabled = await isBadgeDisplayEnabled();
@@ -120,78 +166,39 @@ async function updateExtensionBadge(totalPoints: number): Promise<void> {
   const text = formatBadgeText(totalPoints);
 
   try {
-    // Prefer asking the background to perform the badge update via helper
-    try {
-      await sendRuntimeMessage({ type: "setBadge", text, color });
-      console.debug("Requested badge update via runtime message:", text);
-      return;
-    } catch (err) {
-      console.debug("sendRuntimeMessage failed to request badge update:", err);
-    }
-
-    // Helper to safely access global action APIs without leaking `any`.
-    type BadgeAction = {
-      setBadgeText: (details: { text: string }) => void;
-      setBadgeBackgroundColor?: (details: { color: string }) => void;
-    };
-
-    function getBrowserAction(): BadgeAction | null {
-      const g = globalThis as unknown as Record<string, unknown>;
+    // In UI contexts (document defined), delegate via runtime messaging first;
+    // in the service worker (no document), call the action API directly because
+    // runtime.sendMessage does not route back to the sender's own listener.
+    if (typeof document !== "undefined") {
       try {
-        const maybeBrowser = g.browser;
-        if (maybeBrowser && typeof maybeBrowser === "object") {
-          const mb = maybeBrowser as Record<string, unknown>;
-          if ("action" in mb && typeof mb.action === "object") {
-            return mb.action as unknown as BadgeAction;
-          }
+        const reply = await sendRuntimeMessage({
+          type: "setBadge",
+          text,
+          color,
+        });
+        if (reply !== null) {
+          console.debug("Requested badge update via runtime message:", text);
+          return;
         }
-      } catch {
-        // ignore
+      } catch (err) {
+        console.debug(
+          "sendRuntimeMessage failed to request badge update:",
+          err,
+        );
       }
-      return null;
     }
 
-    function getChromeAction(): BadgeAction | null {
-      const g = globalThis as unknown as Record<string, unknown>;
+    const actionApi = resolveExtensionActionApi();
+    if (actionApi) {
       try {
-        const maybeChrome = g.chrome;
-        if (maybeChrome && typeof maybeChrome === "object") {
-          const mc = maybeChrome as Record<string, unknown>;
-          if ("action" in mc && typeof mc.action === "object") {
-            return mc.action as unknown as BadgeAction;
-          }
+        await actionApi.setBadgeText({ text });
+        if (actionApi.setBadgeBackgroundColor) {
+          await actionApi.setBadgeBackgroundColor({ color });
         }
-      } catch {
-        // ignore
-      }
-      return null;
-    }
-
-    const browserAction = getBrowserAction();
-    if (browserAction) {
-      try {
-        browserAction.setBadgeText({ text });
-        if (browserAction.setBadgeBackgroundColor) {
-          browserAction.setBadgeBackgroundColor({ color });
-        }
-        console.debug("Extension badge updated via browser.action:", text);
+        console.debug("Extension badge updated directly via action API:", text);
         return;
       } catch (err) {
-        console.debug("browser.action failed to set badge:", err);
-      }
-    }
-
-    const chromeAction = getChromeAction();
-    if (chromeAction) {
-      try {
-        chromeAction.setBadgeText({ text });
-        if (chromeAction.setBadgeBackgroundColor) {
-          chromeAction.setBadgeBackgroundColor({ color });
-        }
-        console.debug("Extension badge updated via chrome.action:", text);
-        return;
-      } catch (err) {
-        console.debug("chrome.action failed to set badge:", err);
+        console.debug("Action API failed to set badge:", err);
       }
     }
 
@@ -206,30 +213,30 @@ async function updateExtensionBadge(totalPoints: number): Promise<void> {
 
 /**
  * Public helper to refresh the extension badge for the active account.
- * This can be called from UI flows after account changes (create/update/delete,
- * facilitator toggle, settings change) to ensure the badge shows the latest
- * computed total.
+ * Falls back to legacy arcadeData storage when no active account exists yet.
  */
 async function refreshBadgeForActiveAccount(): Promise<void> {
   try {
     const active = await AccountService.getActiveAccount();
+    let arcade: ArcadeData | null = active?.arcadeData ?? null;
+    let includeFacilitator = Boolean(active?.facilitatorProgram);
+
     if (!active) {
-      // No active account: clear badge
+      arcade = await storage.getItem<ArcadeData>(STORAGE_KEYS.arcadeData);
+      if (!arcade) {
+        await clearBadge();
+        return;
+      }
+      includeFacilitator = Boolean(arcade.faciCounts);
+    }
+
+    if (!arcade) {
       await clearBadge();
       return;
     }
-
-    const arcade = active.arcadeData;
-    const basePoints =
-      arcade?.arcadePoints?.totalPoints || arcade?.totalArcadePoints || 0;
-    const faciBonus =
-      active.facilitatorProgram &&
-      arcade?.facilitator?.bonusIncludedInTotal !== true
-        ? calculateFacilitatorBonus(arcade?.faciCounts)
-        : 0;
-    const finalPoints = (Number(basePoints) || 0) + (Number(faciBonus) || 0);
-
-    await updateExtensionBadge(finalPoints);
+    await updateExtensionBadge(
+      calculateToolbarScore(arcade, includeFacilitator),
+    );
   } catch (e) {
     // Non-fatal
     // eslint-disable-next-line no-console
@@ -239,68 +246,28 @@ async function refreshBadgeForActiveAccount(): Promise<void> {
 
 /**
  * Clear the extension badge using the background helper, or fall back to
- * direct action APIs when available.
+ * direct action APIs when running in the background or when messaging fails.
  */
 async function clearBadge(): Promise<void> {
   try {
-    try {
-      await sendRuntimeMessage({ type: "clearBadge" });
-      return;
-    } catch (err) {
-      console.debug("sendRuntimeMessage failed to request badge clear:", err);
-    }
-
-    const browserAction = (function getBrowserActionInline() {
-      const g = globalThis as unknown as Record<string, unknown>;
+    if (typeof document !== "undefined") {
       try {
-        const maybeBrowser = g.browser;
-        if (maybeBrowser && typeof maybeBrowser === "object") {
-          const mb = maybeBrowser as Record<string, unknown>;
-          if ("action" in mb && typeof mb.action === "object") {
-            return mb.action as unknown as {
-              setBadgeText: (details: { text: string }) => void;
-            };
-          }
+        const reply = await sendRuntimeMessage({ type: "clearBadge" });
+        if (reply !== null) {
+          return;
         }
-      } catch {
-        // ignore
-      }
-      return null;
-    })();
-
-    if (browserAction) {
-      try {
-        browserAction.setBadgeText({ text: "" });
-        return;
       } catch (err) {
-        console.debug("browser.action failed to clear badge:", err);
+        console.debug("sendRuntimeMessage failed to request badge clear:", err);
       }
     }
 
-    const chromeAction = (function getChromeActionInline() {
-      const g = globalThis as unknown as Record<string, unknown>;
+    const actionApi = resolveExtensionActionApi();
+    if (actionApi) {
       try {
-        const maybeChrome = g.chrome;
-        if (maybeChrome && typeof maybeChrome === "object") {
-          const mc = maybeChrome as Record<string, unknown>;
-          if ("action" in mc && typeof mc.action === "object") {
-            return mc.action as unknown as {
-              setBadgeText: (details: { text: string }) => void;
-            };
-          }
-        }
-      } catch {
-        // ignore
-      }
-      return null;
-    })();
-
-    if (chromeAction) {
-      try {
-        chromeAction.setBadgeText({ text: "" });
+        await actionApi.setBadgeText({ text: "" });
         return;
       } catch (err) {
-        console.debug("chrome.action failed to clear badge:", err);
+        console.debug("Action API failed to clear badge:", err);
       }
     }
   } catch (e) {
@@ -309,13 +276,16 @@ async function clearBadge(): Promise<void> {
 }
 
 /**
- * Format badge text safe for extension badge: max 4 chars. Use shorthand for large numbers.
+ * Format badge text safe for extension badge (max 4 chars) monotonically.
+ *
+ * @param n - Numeric total points to abbreviate.
+ * @returns Compact non-negative badge label up to 4 characters.
  */
 function formatBadgeText(n: number): string {
-  const num = Math.floor(Number(n) || 0);
+  const num = Math.max(0, Math.floor(Number(n) || 0));
   if (num <= 999) return String(num);
-  if (num <= 9999) return `${Math.floor(num / 1000)}k`;
-  return "999+";
+  if (num <= 999_999) return `${Math.floor(num / 1000)}k`;
+  return "1M+";
 }
 
 /**

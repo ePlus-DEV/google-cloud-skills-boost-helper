@@ -1,7 +1,10 @@
+import { seasonTiers } from "../utils/popupSeason";
 import type { ArcadeData, Milestone, UIUpdateData } from "../types";
+import { LEGACY_ARCADE_DEADLINE } from "../utils/arcadeSeason";
 import {
   FACILITATOR_MILESTONE_REQUIREMENTS as SHARED_FACI_REQUIREMENTS,
   FACILITATOR_MILESTONE_POINTS as SHARED_FACI_POINTS,
+  syncFacilitatorRulesFromApi,
   calculateFacilitatorBonus,
   calculateMilestoneBonusBreakdown,
 } from "./facilitatorService";
@@ -12,6 +15,8 @@ const _numberFormat = new Intl.NumberFormat(navigator.language);
  * Service to handle UI operations for popup and options
  */
 const PopupUIService = {
+  scoreRenderVersion: 0,
+  allowSeasonMilestones: true,
   // No persistent timers now; we use small spinner icon indicators next to numeric fields
   // Cached milestones loaded from Firebase Remote Config (falls back to defaults on error)
   _arcadeMilestonesCache: null as Milestone[] | null,
@@ -205,14 +210,37 @@ const PopupUIService = {
   },
 
   /**
-   * Check whether current stats meet a milestone's requirements
+   * Check whether current stats meet a milestone's requirements including basePoints.
+   *
+   * @param current - Current badge counts for the user.
+   * @param requirements - Milestone requirement thresholds.
+   * @returns True when every required count and base-point threshold is met.
    */
-  isMilestoneCompleted(current: any, requirements: any): boolean {
+  isMilestoneCompleted(
+    current: {
+      games: number;
+      trivia: number;
+      skills: number;
+      labfree: number;
+    },
+    requirements: {
+      games: number;
+      trivia: number;
+      skills: number;
+      labfree: number;
+      basePoints?: number;
+    },
+  ): boolean {
+    const currentBasePoints =
+      (Number(current.games) || 0) +
+      (Number(current.trivia) || 0) +
+      (Number(current.skills) || 0) * 0.5;
     return (
       current.games >= requirements.games &&
       current.trivia >= requirements.trivia &&
       current.skills >= requirements.skills &&
-      current.labfree >= requirements.labfree
+      current.labfree >= requirements.labfree &&
+      currentBasePoints >= (requirements.basePoints ?? 0)
     );
   },
 
@@ -226,7 +254,7 @@ const PopupUIService = {
     const element = this.querySelector<HTMLElement>(selector);
     if (element) {
       element.textContent =
-        value?.toString() || browser.i18n.getMessage("errorLoadingData");
+        value?.toString() ?? browser.i18n.getMessage("errorLoadingData");
     }
   },
 
@@ -324,9 +352,9 @@ const PopupUIService = {
    * If remote config is unavailable or invalid, a safe default set of
    * milestones is used so the popup can still render league/progress.
    */
-  async calculateLeagueInfo(totalPoints: number) {
+  async calculateLeagueInfo(totalPoints: number, scoped?: Milestone[]) {
     const roundedPoints = Math.floor(totalPoints);
-    const milestones = await this.getArcadeMilestones(); // May throw error if remote config unavailable
+    const milestones = scoped ?? (await this.getArcadeMilestones()); // May throw error if remote config unavailable
 
     // Find the first milestone that requires more points than the user has
     const nextIndex = milestones.findIndex(
@@ -560,6 +588,28 @@ const PopupUIService = {
    * Show error state
    */
   showErrorState(): void {
+    this.scoreRenderVersion++;
+    this.allowSeasonMilestones = false;
+    this.querySelector("#prize-pool-help")?.removeAttribute("data-tooltip");
+    this.querySelector("#avatar-score-badge")?.removeAttribute("title");
+    this.querySelector("#prize-pool-info")?.removeAttribute("title");
+    for (const selector of [
+      "#game-badge-count",
+      "#trivia-badge-count",
+      "#skill-badge-count",
+      "#special-points-count",
+      "#last-updated",
+      "#current-level",
+      "#next-level",
+      "#prize-pool-info",
+      "#avatar-score-badge",
+      "#bonus-points",
+    ]) {
+      this.updateElementText(selector, "");
+    }
+    this.updateProgressBar(0);
+    this.querySelector("#points-breakdown-card")?.classList.add("hidden");
+    this.querySelector("#milestones-section")?.classList.add("hidden");
     const updates: UIUpdateData[] = [
       {
         selector: "#user-name",
@@ -568,9 +618,9 @@ const PopupUIService = {
       { selector: "#league", value: browser.i18n.getMessage("textPoints") },
       {
         selector: "#total-points",
-        value: `0 ${browser.i18n.getMessage("textPoints")}`,
+        value: "—",
       },
-      { selector: "#arcade-points", value: "0" },
+      { selector: "#arcade-points", value: "—" },
     ];
     this.updateElements(updates);
   },
@@ -579,6 +629,8 @@ const PopupUIService = {
    * Show loading state
    */
   showLoadingState(): void {
+    this.scoreRenderVersion++;
+    this.allowSeasonMilestones = false;
     const updates: UIUpdateData[] = [
       {
         selector: "#user-name",
@@ -653,6 +705,7 @@ const PopupUIService = {
    * This preserves layout while indicating values are refreshing.
    */
   showNumbersSkeleton(): void {
+    this.scoreRenderVersion++;
     const selectors = [
       "#arcade-points",
       "#total-points",
@@ -702,48 +755,45 @@ const PopupUIService = {
   },
 
   /**
-   * Update main UI with arcade data
-   *
-   * Note: includeFacilitator parameter from caller indicates account setting.
-   * We additionally check Firebase Remote Config for global program availability.
+   * Resolve season eligibility and the facilitator bonus missing from the API total.
+   * @param data - Season score and facilitator counts.
+   * @param includeFacilitator - Account participation setting.
+   * @returns Rule availability and bonus to add locally.
    */
-  async updateMainUI(
+  async resolveScoreBonus(
     data: ArcadeData,
-    includeFacilitator = false,
-  ): Promise<void> {
-    const { userDetails, arcadePoints, lastUpdated, faciCounts } = data;
-    const userInfo = this.normalizeUserInfo(userDetails);
-    const { userName, league, points, profileImage } = userInfo;
-    const {
-      totalPoints = 0,
-      gamePoints = 0,
-      triviaPoints = 0,
-      skillPoints = 0,
-      specialPoints = 0,
-    } = arcadePoints || {};
-
+    includeFacilitator: boolean,
+  ): Promise<{ hasSeasonRules: boolean; facilitatorBonus: number }> {
+    const version = this.scoreRenderVersion;
+    const { faciCounts } = data;
     // Check Firebase config - is Facilitator program globally enabled?
-    let facilitatorGloballyEnabled = false;
+    const defaultFacilitatorEnabled =
+      import.meta.env.WXT_COUNTDOWN_ENABLED_FACILITATOR !== "false";
+    let facilitatorGloballyEnabled = defaultFacilitatorEnabled;
     try {
       const firebaseService = (await import("./firebaseService")).default;
-      // getBooleanParam returns the fallback when Firebase is not initialized,
-      // so initialize first — otherwise the flag is always read as false on
-      // the initial popup paint.
       if (!firebaseService.isInitialized()) {
         await firebaseService.initialize();
       }
       facilitatorGloballyEnabled = await firebaseService.getBooleanParam(
         "countdown_enabled_facilitator",
-        false,
+        defaultFacilitatorEnabled,
       );
     } catch (error) {
       console.debug("Could not check facilitator global status:", error);
     }
 
+    if (version !== this.scoreRenderVersion)
+      return { hasSeasonRules: false, facilitatorBonus: 0 };
     // Calculate facilitator bonus points only if:
     // 1. Account has facilitatorProgram enabled (includeFacilitator = true) AND
     // 2. Firebase config allows it globally (facilitatorGloballyEnabled = true)
+    const hasSeasonRules =
+      !data.season?.id ||
+      data.season.id === "2026" ||
+      syncFacilitatorRulesFromApi(data.facilitator);
     const shouldCalculateBonus =
+      hasSeasonRules &&
       includeFacilitator &&
       facilitatorGloballyEnabled &&
       data.facilitator?.bonusIncludedInTotal !== true;
@@ -756,6 +806,105 @@ const PopupUIService = {
       `📊 Facilitator Bonus Calculation: account=${includeFacilitator}, global=${facilitatorGloballyEnabled}, bonus=${facilitatorBonus}`,
     );
 
+    return { hasSeasonRules, facilitatorBonus };
+  },
+
+  /**
+   * Render only tier data for the current score, ignoring delayed results from other accounts.
+   * @param data - Season metadata for this response.
+   * @param finalTotalPoints - Points including any eligible bonus.
+   * @param version - Render generation captured before the first await.
+   * @returns Resolves after rendering or discarding an obsolete tier result.
+   */
+  async renderSeasonLeague(
+    data: ArcadeData,
+    finalTotalPoints: number,
+    version: number,
+  ): Promise<void> {
+    // Update league info with bonus points included
+    try {
+      const scoped = seasonTiers(data.season);
+      if (scoped && !scoped.length) {
+        this.updateElementText(
+          "#current-level",
+          this.getI18nMessage("textTiersPending", "Tiers pending"),
+        );
+        this.updateElementText("#next-level", "");
+        this.updateProgressBar(0);
+        const pool = this.querySelector<HTMLElement>("#prize-pool-info");
+        if (pool) {
+          pool.textContent = "";
+          pool.title = "";
+        }
+        this.querySelector<HTMLElement>("#prize-pool-help")?.removeAttribute(
+          "data-tooltip",
+        );
+      } else {
+        const leagueInfo = await this.calculateLeagueInfo(
+          finalTotalPoints,
+          scoped,
+        );
+        if (version !== this.scoreRenderVersion) return;
+        this.updateLeagueInfo(
+          leagueInfo.currentLeague,
+          leagueInfo.isMaxLevel,
+          leagueInfo.nextMilestone.points,
+          finalTotalPoints,
+          leagueInfo.nextMilestone,
+          leagueInfo.prizeTier,
+          leagueInfo.hasPrizePoolData,
+          leagueInfo.waterfallApplied,
+        );
+        this.updateProgressBar(leagueInfo.progressPercent);
+      }
+    } catch (error) {
+      if (version !== this.scoreRenderVersion) return;
+      console.error(
+        "❌ Failed to load arcade milestones for league calculation:",
+        error,
+      );
+      // Show error message but continue with basic UI update
+      this.showMessage(
+        "#error-message",
+        browser.i18n.getMessage("errorLoadingData"),
+        ["text-red-500"],
+      );
+    }
+  },
+
+  /**
+   * Update main UI with arcade data.
+   *
+   * Note: includeFacilitator parameter from caller indicates account setting.
+   * We additionally check Firebase Remote Config for global program availability.
+   *
+   * @param data - Normalized Arcade API or cached snapshot payload.
+   * @param includeFacilitator - Whether the active account participates in Facilitator.
+   * @param displayNameOverride - Optional account nickname/label taking priority over userName.
+   */
+  async updateMainUI(
+    data: ArcadeData,
+    includeFacilitator = false,
+    displayNameOverride?: string,
+  ): Promise<void> {
+    const version = ++this.scoreRenderVersion;
+    const { userDetails, arcadePoints, lastUpdated, faciCounts } = data;
+    const userInfo = this.normalizeUserInfo(userDetails);
+    const { userName, league, points, profileImage } = userInfo;
+    const {
+      totalPoints = data.totalArcadePoints ?? 0,
+      gamePoints = 0,
+      triviaPoints = 0,
+      skillPoints = 0,
+      specialPoints = 0,
+    } = arcadePoints || {};
+
+    const { hasSeasonRules, facilitatorBonus } = await this.resolveScoreBonus(
+      data,
+      includeFacilitator,
+    );
+    if (version !== this.scoreRenderVersion) return;
+    this.allowSeasonMilestones = hasSeasonRules;
     // Add bonus points to total
     const finalTotalPoints = totalPoints + facilitatorBonus;
 
@@ -764,7 +913,10 @@ const PopupUIService = {
       { selector: "#arcade-points", value: finalTotalPoints },
       {
         selector: "#user-name",
-        value: userName || browser.i18n.getMessage("anonymous"),
+        value:
+          displayNameOverride ||
+          userName ||
+          browser.i18n.getMessage("anonymous"),
       },
       { selector: "#league", value: league || browser.i18n.getMessage("vip") },
       {
@@ -785,7 +937,10 @@ const PopupUIService = {
     if (breakdownCard) {
       if (facilitatorBonus > 0) {
         breakdownCard.classList.remove("hidden");
-        this.updateElementText("#base-points", `${totalPoints} points`);
+        this.updateElementText(
+          "#base-points",
+          `${totalPoints} ${browser.i18n.getMessage("textPoints")}`,
+        );
         this.updateElementText(
           "#bonus-points",
           `+${facilitatorBonus} ${browser.i18n.getMessage("textPoints")}`,
@@ -818,42 +973,22 @@ const PopupUIService = {
       console.debug("Avatar badge update skipped:", e);
     }
 
-    // Update league info with bonus points included
-    try {
-      const leagueInfo = await this.calculateLeagueInfo(finalTotalPoints);
-      this.updateLeagueInfo(
-        leagueInfo.currentLeague,
-        leagueInfo.isMaxLevel,
-        leagueInfo.nextMilestone.points,
-        finalTotalPoints,
-        leagueInfo.nextMilestone,
-        leagueInfo.prizeTier,
-        leagueInfo.hasPrizePoolData,
-        leagueInfo.waterfallApplied,
-      );
-      this.updateProgressBar(leagueInfo.progressPercent);
-    } catch (error) {
-      console.error(
-        "❌ Failed to load arcade milestones for league calculation:",
-        error,
-      );
-      // Show error message but continue with basic UI update
-      this.showMessage(
-        "#error-message",
-        browser.i18n.getMessage("errorLoadingData"),
-        ["text-red-500"],
-      );
-    }
+    await this.renderSeasonLeague(data, finalTotalPoints, version);
+    if (version !== this.scoreRenderVersion) return;
     this.updateLastUpdated(lastUpdated);
 
     // Show arcade points section
     this.toggleElementVisibility("#arcade-points", true);
 
     // Show/hide milestone section based on current account's facilitator program
-    this.updateMilestoneSection();
+    if (hasSeasonRules) {
+      this.updateMilestoneSection();
+    } else {
+      this.querySelector("#milestones-section")?.classList.add("hidden");
+      this.querySelector("#milestone-program-badge")?.classList.add("hidden");
+    }
 
-    // Update milestone data if faciCounts is available
-    if (faciCounts) {
+    if (hasSeasonRules && faciCounts) {
       this.updateMilestoneData(faciCounts);
     }
 
@@ -967,6 +1102,8 @@ const PopupUIService = {
    * This allows hiding Facilitator for entire season even if users have it enabled
    */
   async updateMilestoneSection(): Promise<void> {
+    const version = this.scoreRenderVersion;
+    if (!this.allowSeasonMilestones) return;
     const milestoneSection = this.querySelector("#milestones-section");
     const milestoneBadge = this.querySelector("#milestone-program-badge");
     if (!milestoneSection) return;
@@ -982,16 +1119,25 @@ const PopupUIService = {
         await firebaseService.initialize();
       }
 
+      const defaultFacilitatorEnabled =
+        import.meta.env.WXT_COUNTDOWN_ENABLED_FACILITATOR !== "false";
+      const defaultArcadeEnabled =
+        import.meta.env.WXT_COUNTDOWN_ENABLED_ARCADE !== "false";
       const [currentAccount, facilitatorGloballyEnabled, arcadeEnabled] =
         await Promise.all([
           AccountService.getActiveAccount(),
           firebaseService.getBooleanParam(
             "countdown_enabled_facilitator",
-            false,
+            defaultFacilitatorEnabled,
           ),
-          firebaseService.getBooleanParam("countdown_enabled_arcade", false),
+          firebaseService.getBooleanParam(
+            "countdown_enabled_arcade",
+            defaultArcadeEnabled,
+          ),
         ]);
 
+      if (version !== this.scoreRenderVersion || !this.allowSeasonMilestones)
+        return;
       // Show milestone section ONLY if:
       // 1. Account has facilitatorProgram enabled AND Facilitator is globally enabled
       // OR 2. Arcade is enabled
@@ -1031,6 +1177,7 @@ const PopupUIService = {
         );
       }
     } catch (error) {
+      if (version !== this.scoreRenderVersion) return;
       console.error("Error updating milestone section:", error);
       // Hide milestone section on error
       milestoneSection.classList.add("hidden");
@@ -1179,35 +1326,104 @@ const PopupUIService = {
   },
 
   /**
-   * Calculate progress using binary completion method
+   * Calculate progress across active milestone requirements without 0/0 NaN artifacts.
+   *
+   * @param current - Current badge counts for the user.
+   * @param requirements - Milestone requirement thresholds.
+   * @returns Normalized completion percentage, flags, and per-category percentages.
    */
-  calculateProgressMethods(current: any, requirements: any): any {
-    const gameProgress = Math.min(current.games / requirements.games, 1) * 100;
-    const triviaProgress =
-      Math.min(current.trivia / requirements.trivia, 1) * 100;
-    const skillProgress =
-      Math.min(current.skills / requirements.skills, 1) * 100;
-    const labfreeProgress =
-      Math.min(current.labfree / requirements.labfree, 1) * 100;
+  calculateProgressMethods(
+    current: {
+      games: number;
+      trivia: number;
+      skills: number;
+      labfree: number;
+    },
+    requirements: {
+      games: number;
+      trivia: number;
+      skills: number;
+      labfree: number;
+      basePoints?: number;
+    },
+  ): {
+    binary: number;
+    isCompleted: boolean;
+    completedCount: number;
+    totalRequirements: number;
+    details: {
+      gameProgress: number;
+      triviaProgress: number;
+      skillProgress: number;
+      labfreeProgress: number;
+    };
+  } {
+    /**
+     * Compute bounded percentage for one category, returning 0 when unrequired.
+     *
+     * @param earned - Earned count in this category.
+     * @param required - Required threshold in this category.
+     * @returns Percentage between 0 and 100.
+     */
+    const computeCategoryPercent = (
+      earned: number,
+      required: number,
+    ): number => {
+      if (required <= 0) return 0;
+      return Math.round(Math.min(earned / required, 1) * 10000) / 100;
+    };
 
-    const completed = [
-      current.games >= requirements.games,
-      current.trivia >= requirements.trivia,
-      current.skills >= requirements.skills,
-      current.labfree >= requirements.labfree,
-    ];
-    const completedCount = completed.filter(Boolean).length;
-    const binary = Math.round((completedCount / 4) * 100);
-    const isCompleted = completedCount === 4;
+    const currentBasePoints =
+      (Number(current.games) || 0) +
+      (Number(current.trivia) || 0) +
+      (Number(current.skills) || 0) * 0.5;
+    const basePointsRequired = Number(requirements.basePoints) || 0;
+
+    const activeRequirements: boolean[] = [];
+    if (requirements.games > 0) {
+      activeRequirements.push(current.games >= requirements.games);
+    }
+    if (requirements.trivia > 0) {
+      activeRequirements.push(current.trivia >= requirements.trivia);
+    }
+    if (requirements.skills > 0) {
+      activeRequirements.push(current.skills >= requirements.skills);
+    }
+    if (requirements.labfree > 0) {
+      activeRequirements.push(current.labfree >= requirements.labfree);
+    }
+    if (basePointsRequired > 0) {
+      activeRequirements.push(currentBasePoints >= basePointsRequired);
+    }
+
+    const totalRequirements = activeRequirements.length;
+    const completedCount = activeRequirements.filter(Boolean).length;
+    const binary =
+      totalRequirements > 0
+        ? Math.round((completedCount / totalRequirements) * 100)
+        : 0;
+    const isCompleted =
+      totalRequirements > 0 && completedCount === totalRequirements;
 
     return {
       binary,
       isCompleted,
+      completedCount,
+      totalRequirements,
       details: {
-        gameProgress: Math.round(gameProgress * 100) / 100,
-        triviaProgress: Math.round(triviaProgress * 100) / 100,
-        skillProgress: Math.round(skillProgress * 100) / 100,
-        labfreeProgress: Math.round(labfreeProgress * 100) / 100,
+        gameProgress: computeCategoryPercent(current.games, requirements.games),
+        triviaProgress: computeCategoryPercent(
+          current.trivia,
+          requirements.trivia,
+        ),
+        skillProgress: computeCategoryPercent(
+          current.skills,
+          requirements.skills,
+        ),
+        labfreeProgress: computeCategoryPercent(
+          current.labfree,
+          requirements.labfree,
+        ),
       },
     };
   },
@@ -1277,12 +1493,26 @@ const PopupUIService = {
   },
 
   /**
-   * Update the progress element text, tooltip and cursor
+   * Update the progress element text, tooltip, and status color classes.
+   *
+   * @param milestone - Milestone key (1, 2, 3, or ultimate).
+   * @param progressPercent - Rounded binary completion percentage.
+   * @param progressMethods - Calculated milestone breakdown and requirement totals.
    */
   updateProgressElement(
     milestone: string,
     progressPercent: number,
-    progressMethods: any,
+    progressMethods: {
+      binary: number;
+      completedCount?: number;
+      totalRequirements?: number;
+      details: {
+        gameProgress: number;
+        triviaProgress: number;
+        skillProgress: number;
+        labfreeProgress: number;
+      };
+    },
   ): void {
     const progressElement = this.querySelector(
       `.milestone-${milestone}-progress`,
@@ -1291,7 +1521,11 @@ const PopupUIService = {
 
     progressElement.textContent = `${progressPercent}%`;
 
-    const tooltip = `Progress: ${progressMethods.binary}% (${progressMethods.binary / 25}/4 requirements met)
+    const totalRequirements = progressMethods.totalRequirements ?? 4;
+    const completedCount =
+      progressMethods.completedCount ??
+      Math.round((progressMethods.binary / 100) * totalRequirements);
+    const tooltip = `Progress: ${progressMethods.binary}% (${completedCount}/${totalRequirements} requirements met)
 
 Details:
 • Games: ${progressMethods.details.gameProgress}%
@@ -1387,9 +1621,13 @@ Details:
 
   /**
    * Start facilitator program countdown timer with Firebase Remote Config
+   * while deduplicating concurrent startup invocations.
    */
   async startFacilitatorCountdown(): Promise<void> {
+    const runToken = ((this as any)._countdownRunToken || 0) + 1;
+    (this as any)._countdownRunToken = runToken;
     const firebaseService = (await import("./firebaseService")).default;
+    if ((this as any)._countdownRunToken !== runToken) return;
 
     // Keep intervals on this service to prevent duplicate timers after refresh.
     if (!(this as any)._countdownIntervals) {
@@ -1404,11 +1642,11 @@ Details:
       import.meta.env.WXT_COUNTDOWN_DEADLINE_FACILITATOR ||
       `${currentYear}-12-31T23:59:59+05:30`;
 
-    /** Return the Arcade deadline configured for this calendar year. */
+    /** Return the configured Arcade deadline or the last known season cutoff. */
     const getArcadeDefaultDeadline = (): string => {
       const envDeadline = import.meta.env.WXT_COUNTDOWN_DEADLINE_ARCADE;
       if (envDeadline) return envDeadline;
-      return `${new Date().getFullYear()}-12-31T23:59:59+00:00`;
+      return LEGACY_ARCADE_DEADLINE;
     };
 
     /** Pick the fallback deadline from the countdown's program and remote key. */
@@ -1459,7 +1697,7 @@ Details:
       const isArcade = program?.toLowerCase() === "arcade";
       const accent = isArcade ? "text-sky-400" : "text-red-400";
       const detail = isArcade ? "text-sky-300/70" : "text-red-300/70";
-      const icon = isArcade ? "fa-gamepad" : "fa-clock-o";
+      const icon = isArcade ? "fa-gamepad" : "fa-clock";
       const messageKey = isArcade
         ? "arcadeDeadlinePassed"
         : "facilitatorDeadlinePassed";
@@ -1588,18 +1826,28 @@ Details:
       // Remote Config initialization is optional; each instance falls back.
       console.debug("Countdown Firebase initialization fallback:", error);
     }
+    if ((this as any)._countdownRunToken !== runToken) return;
 
     const instances = Array.from(
       document.querySelectorAll<HTMLElement>(".countdown-instance"),
     );
     for (const [idx, el] of instances.entries()) {
+      if ((this as any)._countdownRunToken !== runToken) return;
       const id = el.id || `countdown-${idx}`;
       const program = el.dataset.program;
       clearIntervalById(id);
 
-      const rcKey = el.dataset.countdownKey || "countdown_deadline_facilitator";
+      const isArcade = program?.toLowerCase() === "arcade";
+      const rcKey =
+        el.dataset.countdownKey ||
+        (isArcade
+          ? "countdown_deadline_arcade"
+          : "countdown_deadline_facilitator");
       const rcToggleKey =
-        el.dataset.countdownToggleKey || "countdown_enabled_facilitator";
+        el.dataset.countdownToggleKey ||
+        (isArcade
+          ? "countdown_enabled_arcade"
+          : "countdown_enabled_facilitator");
       const fallbackDeadline = getProgramDefaultDeadline(program, rcKey);
       let deadlineDate = new Date(fallbackDeadline);
 
@@ -1608,6 +1856,7 @@ Details:
           firebaseService.getStringParam(rcKey, fallbackDeadline),
           firebaseService.getBooleanParam(rcToggleKey, true),
         ]);
+        if ((this as any)._countdownRunToken !== runToken) return;
         if (!enabled) {
           el.classList.add("hidden");
           continue;
@@ -1618,6 +1867,7 @@ Details:
       } catch (error) {
         console.debug("Using fallback countdown configuration:", error);
       }
+      if ((this as any)._countdownRunToken !== runToken) return;
 
       const label = el.querySelector<HTMLElement>(".countdown-deadline-label");
       if (label && !Number.isNaN(deadlineDate.getTime())) {
@@ -1642,6 +1892,7 @@ Details:
 
       updateFn();
       if (deadlineDate.getTime() <= Date.now()) continue;
+      clearIntervalById(id);
       const intervalId = setInterval(updateFn, 1000) as unknown as number;
       intervals.set(id, intervalId);
     }

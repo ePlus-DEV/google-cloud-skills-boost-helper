@@ -6,6 +6,7 @@ import {
   getValue,
 } from "firebase/remote-config";
 import type { FirebaseConfig, RemoteConfigDefaults } from "../types/firebase";
+import { LEGACY_ARCADE_DEADLINE } from "../utils/arcadeSeason";
 
 /**
  * Service to handle Firebase Remote Config functionality
@@ -30,8 +31,9 @@ class FirebaseService {
     const isDev =
       import.meta.env.MODE === "development" ||
       import.meta.env.DEV === true ||
-      window.location.hostname === "localhost" ||
-      window.location.hostname === "127.0.0.1";
+      (typeof window !== "undefined" &&
+        (window.location.hostname === "localhost" ||
+          window.location.hostname === "127.0.0.1"));
     const forceRemote = import.meta.env.WXT_FORCE_REMOTE_CONFIG === "true";
     // Include a reference to `this` so class getter lint rule is satisfied
     console.debug(
@@ -86,7 +88,7 @@ class FirebaseService {
   private static getDefaultValues(): RemoteConfigDefaults {
     const nextSeasonDeadline = FirebaseService.getNextSeasonDeadline();
     const defaultArcadeDeadline =
-      import.meta.env.WXT_COUNTDOWN_DEADLINE_ARCADE || nextSeasonDeadline;
+      import.meta.env.WXT_COUNTDOWN_DEADLINE_ARCADE || LEGACY_ARCADE_DEADLINE;
     const defaultFacilitatorDeadline =
       import.meta.env.WXT_COUNTDOWN_DEADLINE_FACILITATOR || nextSeasonDeadline;
     const envArcadeMilestones = import.meta.env.WXT_ARCADE_MILESTONES;
@@ -101,6 +103,9 @@ class FirebaseService {
       countdown_enabled_facilitator:
         import.meta.env.WXT_COUNTDOWN_ENABLED_FACILITATOR || "true",
       countdown_deadline_arcade: defaultArcadeDeadline,
+      arcade_season_history_enabled: true,
+      arcade_season_web_enabled: true,
+      arcade_season_extension_enabled: true,
       countdown_enabled_arcade:
         import.meta.env.WXT_COUNTDOWN_ENABLED_ARCADE || "true",
       arcade_milestones: defaultArcadeMilestones,
@@ -120,6 +125,8 @@ class FirebaseService {
     config?: Partial<FirebaseConfig>,
     options?: { forceRemote?: boolean },
   ): Promise<void> {
+    const previousForceRemote = this.forceRemoteSession;
+    const previousLocalStore = { ...this.localConfigStore };
     try {
       if (options?.forceRemote) {
         this.forceRemoteSession = true;
@@ -221,7 +228,6 @@ class FirebaseService {
       // Fetch initial config (force during initialization)
       console.debug("[initialize] Fetching initial config...");
       await this.fetchConfig();
-      this.lastFetchAt = Date.now();
       console.debug("[initialize] Initial fetch completed");
     } catch (error) {
       console.error("❌ Failed to initialize Firebase:", error);
@@ -229,6 +235,10 @@ class FirebaseService {
       // In remote environment, will fallback to defaults
       this.initialized = false;
       this.remoteConfig = null;
+      if (options?.forceRemote) {
+        this.forceRemoteSession = previousForceRemote;
+        this.localConfigStore = previousLocalStore;
+      }
       console.warn("[initialize] Fallback: will use default values");
     }
   }
@@ -256,6 +266,7 @@ class FirebaseService {
 
       return activated;
     } catch (error) {
+      this.lastFetchAt = null;
       console.error("❌ [fetchConfig] Failed to fetch Remote Config:", error);
       return false;
     }
@@ -552,7 +563,30 @@ class FirebaseService {
   }
 
   /**
-   * Generic helper to get a boolean parameter from Remote Config with fallback
+   * Read a boolean history feature flag, failing closed until Remote Config is fetched successfully.
+   *
+   * @param key - Remote Config parameter key to read.
+   * @returns The remote flag value, true when the fetched config has no remote value for the key, or false before a successful fetch.
+   */
+  async historyFlag(key: string): Promise<boolean> {
+    if (!this.initialized || !this.remoteConfig) return false;
+    await this.ensureFetched();
+    if (!this.lastFetchAt || this.remoteConfig.lastFetchStatus !== "success")
+      return false;
+    try {
+      const flag = getValue(this.remoteConfig, key);
+      return flag.getSource() === "remote" ? flag.asBoolean() : true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Get a boolean parameter from Remote Config, using the fallback outside a remote-sourced value.
+   *
+   * @param key - Remote Config parameter key to read.
+   * @param fallback - Value returned when no remote-sourced value is available.
+   * @returns The remote boolean value, or the fallback.
    */
   async getBooleanParam(key: string, fallback: boolean): Promise<boolean> {
     try {

@@ -1,4 +1,4 @@
-import { isBonusMilestoneCompleted } from "../services/bonusMilestoneService";
+import { getBonusMilestoneRequestContext } from "../services/bonusMilestoneService";
 
 const encoder = new TextEncoder();
 
@@ -87,9 +87,12 @@ function getCanonicalPathname(endpoint: string): string {
 }
 
 /**
- * Add the extension version and self-reported Bonus Milestone completion flag
- * before signing. The API owns season availability and point values; the client
- * sends only whether the user manually confirmed completion.
+ * Add the extension version and scoped self-reported Bonus Milestone context
+ * before signing. The Hub owns season availability and point values.
+ * @param endpoint - Signed Arcade v3 endpoint.
+ * @param body - Request payload, finalized before hashing and HMAC signing.
+ * @returns Authentication headers, or an empty object if credentials are missing.
+ * @throws When the endpoint is not the Arcade v3 contract.
  */
 export async function buildArcadeSignatureHeaders(
   endpoint: string,
@@ -103,10 +106,14 @@ export async function buildArcadeSignatureHeaders(
   if (body && typeof body === "object" && !Array.isArray(body)) {
     const record = body as Record<string, unknown>;
     const profileUrl = typeof record.url === "string" ? record.url : "";
-    if (profileUrl) {
-      record.facilitator = {
-        bonusMilestoneCompleted: await isBonusMilestoneCompleted(profileUrl),
-      };
+    const requestedSeason =
+      typeof record.season === "string"
+        ? record.season.trim() || undefined
+        : undefined;
+    if (profileUrl && !record.facilitator) {
+      record.facilitator = requestedSeason
+        ? await getBonusMilestoneRequestContext(profileUrl, requestedSeason)
+        : await getBonusMilestoneRequestContext(profileUrl);
     }
     record.extensionVersion = extensionVersion;
   }

@@ -148,6 +148,74 @@ describe("SearchService.findBestMatchUrl - extended", () => {
     expect(result).toBeDefined();
     expect(result).toMatch(/networking-101-gsp016/);
   });
+
+  it("does not return unrelated posts[0] when all candidates fail validation", () => {
+    const posts = [
+      {
+        id: "0",
+        title: "Unrelated Networking Lab - GSP999",
+        url: "https://example.com/unrelated-gsp999",
+        slug: "unrelated-gsp999",
+        datePublished: "",
+      },
+    ];
+    const result = SearchService.findBestMatchUrl(
+      posts,
+      "Arcade Quiz Week 1 2025",
+    );
+    expect(result).toBeNull();
+  });
+
+  it("does not confuse partial course IDs in fallback matching", () => {
+    const posts = [
+      {
+        id: "0",
+        title: "Completely Different Course - GSP120",
+        url: "https://example.com/gsp120",
+        slug: "gsp120",
+        datePublished: "",
+      },
+    ];
+    const result = SearchService.findBestMatchUrl(posts, "Intro Lab - GSP12");
+    expect(result).toBeNull();
+  });
+
+  it("does not treat non-month words before years as incompatible months", () => {
+    const posts = [
+      {
+        id: "0",
+        title: "Google Cloud Arcade 2025 Challenge",
+        url: "https://example.com/arcade-2025",
+        slug: "arcade-2025",
+        datePublished: "",
+      },
+    ];
+    const result = SearchService.findBestMatchUrl(
+      posts,
+      "Google Cloud Boost 2025 Challenge",
+    );
+    expect(result).toContain("arcade-2025");
+  });
+
+  it("preserves matched title when post URL is relative", () => {
+    const posts = [
+      {
+        id: "0",
+        title: "Deploy a Kubernetes Cluster",
+        url: "/deploy-k8s",
+        slug: "deploy-k8s",
+        datePublished: "",
+      },
+    ];
+    const match = SearchService.findBestMatch(
+      posts,
+      "Deploy a Kubernetes Cluster",
+    );
+    expect(match).toEqual({
+      url: expect.stringMatching(/^\/deploy-k8s\?t=\d+$/),
+      title: "Deploy a Kubernetes Cluster",
+    });
+  });
 });
 
 describe("SearchService.extractQueryText - extended", () => {
@@ -197,5 +265,71 @@ describe("SearchService.createCombinedQuery - extended", () => {
   it("returns trimmed result when no elements found", () => {
     const result = SearchService.createCombinedQuery();
     expect(result).toBe("");
+  });
+});
+
+describe("SearchService solution matching enhancements", () => {
+  beforeEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("matches ARC course identifiers and falls back to slug/url IDs", () => {
+    const posts = [
+      {
+        id: "1",
+        title: "Arcade Networking Challenge",
+        slug: "arcade-networking-challenge-arc123",
+        url: "https://eplus.dev/arcade-networking-challenge-arc123",
+        datePublished: "",
+      },
+    ];
+
+    const matched = SearchService.findBestMatchUrl(
+      posts,
+      "Networking Challenge - ARC123",
+    );
+    expect(matched).toContain("arcade-networking-challenge-arc123");
+  });
+
+  it("prioritizes course ID inside ql-lab-header over earlier body text IDs", () => {
+    const strayNote = document.createElement("p");
+    strayNote.textContent = "Prerequisite lab: GSP100";
+    const labHeader = document.createElement("ql-lab-header");
+    const headerShadow = labHeader.attachShadow({ mode: "open" });
+    const idChip = document.createElement("span");
+    idChip.textContent = "ID: ARC204";
+    headerShadow.appendChild(idChip);
+
+    document.body.appendChild(strayNote);
+    document.body.appendChild(labHeader);
+
+    expect(SearchService.getGspId()).toBe("ARC204");
+  });
+
+  it("omits noisy outline task titles from createSolutionMatchQuery when labTitle is known", () => {
+    document.body.innerHTML = `
+      <h1 class="ql-title-large">Deploy Cloud Run Service</h1>
+      <ul>
+        <li class="lab-content__outline js-lab-content-outline">
+          Task 1: Create Cloud Storage Bucket and Configure IAM Policies
+        </li>
+      </ul>
+    `;
+
+    const query = SearchService.createSolutionMatchQuery();
+    expect(query).toBe("Deploy Cloud Run Service");
+
+    const posts = [
+      {
+        id: "2",
+        title: "Deploy Cloud Run Service (Solution)",
+        slug: "deploy-cloud-run-service",
+        url: "https://eplus.dev/deploy-cloud-run-service",
+        datePublished: "",
+      },
+    ];
+    expect(SearchService.findBestMatchUrl(posts, query)).toContain(
+      "deploy-cloud-run-service",
+    );
   });
 });

@@ -7,56 +7,75 @@ import MarkdownService from "./markdownService";
 import { MARKDOWN_CONFIG } from "../utils/config";
 import type { Account, ArcadeData } from "../types";
 import sendRuntimeMessage from "./runtimeMessage";
+import {
+  setSelectedArcadeSeason,
+  loadArcadeSeasonSnapshot,
+  saveArcadeSeasonSnapshot,
+  belongsToSeason,
+  getQueryableArcadeSeasons,
+} from "../utils/arcadeSeasonStorage";
+import {
+  defaultSeason,
+  popupSeason,
+  popupHistoryEnabled,
+} from "../utils/popupSeason";
 
-/** Escapes HTML special characters to prevent XSS when interpolating untrusted strings. */
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+import { escapeHtmlContent, sanitizeProfileImageUrl } from "../utils/domUtils";
+import {
+  resetFacilitatorRulesToFallback,
+  syncFacilitatorRulesFromApi,
+} from "./facilitatorService";
 
 /**
- * Return a profile image URL only when it uses an approved image scheme.
+ * Reject partial or malformed scores before they replace an existing snapshot.
+ * @param data - Hub score or legacy account snapshot.
+ * @returns Whether the score and optional badge list are usable by the popup.
  */
-function sanitizeProfileImageUrl(value?: string | null): string {
-  if (!value) return "";
-  const normalized = value.trim();
-  if (/^data:image\/(?:avif|gif|jpe?g|png|webp);base64,/iu.test(normalized)) {
-    return normalized;
-  }
-  try {
-    const parsed = new URL(normalized);
-    return ["http:", "https:", "blob:"].includes(parsed.protocol)
-      ? normalized
-      : "";
-  } catch {
-    return "";
-  }
+function isUsablePopupScore(data: ArcadeData): boolean {
+  const total = data.arcadePoints?.totalPoints ?? data.totalArcadePoints;
+  return (
+    typeof total === "number" &&
+    Number.isFinite(total) &&
+    total >= 0 &&
+    (!data.season ||
+      (typeof data.season.id === "string" && Boolean(data.season.id.trim()))) &&
+    (data.badges == null || Array.isArray(data.badges))
+  );
 }
 
 const PopupService = {
   profileUrl: "",
   currentAccount: null as Account | null,
   SPINNER_CLASS: "animate-spin",
+  seasonRefreshVersion: 0,
+  pendingScoreWrite: Promise.resolve(),
+  loadingRefresh: 0,
 
+  /**
+   * Initialize popup migration, account selector, cached snapshot rendering, and listeners.
+   */
   async initialize(): Promise<void> {
     // Initialize migration first
     await StorageService.initializeMigration();
 
-    await Promise.all([
-      this.initializeMarkdown(),
-      this.initializeAccountManagement(),
-    ]);
+    // Load account list first without blocking popup hydration on remote Markdown fetches.
+    await this.initializeAccountManagement();
+    this.initializeMarkdown().catch((error) => {
+      console.debug("Popup markdown initialization skipped:", error);
+    });
 
     // Load current account and data
     this.currentAccount = await AccountService.getActiveAccount();
     this.profileUrl = await StorageService.getProfileUrl();
+    await this.initializeSeasonStatus();
 
     // Load existing data
-    const arcadeData = await StorageService.getArcadeData();
+    const latestData = this.currentAccount
+      ? this.currentAccount.arcadeData
+      : await StorageService.getArcadeData();
+    const arcadeData = this.profileUrl
+      ? await this.validSnapshot(this.profileUrl, latestData)
+      : null;
 
     if (!this.profileUrl && !this.currentAccount) {
       this.showAuthScreen();
@@ -65,9 +84,16 @@ const PopupService = {
       if (!arcadeData.lastUpdated) {
         arcadeData.lastUpdated = new Date().toISOString();
       }
-      PopupUIService.updateMainUI(
+      if (!syncFacilitatorRulesFromApi(arcadeData.facilitator)) {
+        resetFacilitatorRulesToFallback();
+      }
+      const displayName = this.currentAccount
+        ? this.createAccountDisplayText(this.currentAccount)
+        : undefined;
+      await PopupUIService.updateMainUI(
         arcadeData,
         Boolean(this.currentAccount?.facilitatorProgram),
+        displayName,
       );
       BadgeService.renderBadges(arcadeData.badges || []);
     } else {
@@ -75,10 +101,78 @@ const PopupService = {
       PopupUIService.showLoadingState();
       // Update milestone section even without arcade data
       await PopupUIService.updateMilestoneSection();
-      this.refreshData();
+      this.refreshData().catch((error) => {
+        console.debug("Initial arcade data refresh failed:", error);
+      });
     }
 
     this.setupEventListeners();
+  },
+
+  /** The popup always uses Hub's default season; history is viewed on Web. */
+  registry: null as ReturnType<typeof getQueryableArcadeSeasons> | null,
+
+  /**
+   * Resolve a cached snapshot that is verified against the Hub default season.
+   *
+   * @param url - Profile URL the snapshot belongs to.
+   * @param latest - Most recently saved snapshot, when available.
+   * @returns The verified cached snapshot, or null when none matches the default season.
+   */
+  async validSnapshot(
+    url: string,
+    latest?: ArcadeData | null,
+  ): Promise<ArcadeData | null> {
+    const options = await (this.registry ?? getQueryableArcadeSeasons()).catch(
+      () => [],
+    );
+    const id = defaultSeason(options)?.id;
+    if (!id) return null;
+    if (latest && isUsablePopupScore(latest) && belongsToSeason(latest, id))
+      return latest;
+    const snapshot = await loadArcadeSeasonSnapshot(url, id).catch(() => null);
+    return snapshot && isUsablePopupScore(snapshot) ? snapshot : null;
+  },
+
+  /**
+   * Clear any legacy pinned season and reveal the automatic-season history status when enabled.
+   */
+  async initializeSeasonStatus(): Promise<void> {
+    // Previous extension versions allowed pinned seasons. Remove that preference
+    // so upgrades always follow the Hub-selected current/latest queryable season.
+    const version = this.seasonRefreshVersion;
+    await setSelectedArcadeSeason("").catch((error) =>
+      console.debug("Season preference cleanup failed", error),
+    );
+    if (version !== this.seasonRefreshVersion) return;
+    this.registry = getQueryableArcadeSeasons().catch(() => []);
+    const currentLabel = document.querySelector<HTMLElement>(
+      "#popup-arcade-season-current",
+    );
+    const panel = document.querySelector<HTMLElement>(
+      "#popup-arcade-season-panel",
+    );
+    if (!panel || !currentLabel) return;
+    const registry = this.registry;
+    panel.hidden = true;
+    currentLabel.textContent = "";
+    this.registry
+      .then(async (options) => {
+        const latest = popupSeason(options);
+        if (!latest || !panel.isConnected) return;
+        const firebase = (await import("./firebaseService")).default;
+        if (!firebase.isInitialized()) await firebase.initialize();
+        const enabled = await popupHistoryEnabled((key) =>
+          firebase.historyFlag(key),
+        );
+        if (!enabled || !panel.isConnected || this.registry !== registry)
+          return;
+        currentLabel.textContent = `Automatic · ${latest.name}`;
+        panel.hidden = false;
+      })
+      .catch(() => {
+        // History stays hidden if the registry or remote flags cannot be read.
+      });
   },
 
   /**
@@ -163,14 +257,18 @@ const PopupService = {
 
   /**
    * Create avatar HTML string given display text and optional profile image
+   *
+   * @param displayText - Fallback label for initial avatar and image alt text.
+   * @param profileImage - Candidate avatar image URL.
+   * @returns Sanitized avatar HTML markup.
    */
   createAvatarHTML(displayText: string, profileImage?: string | null): string {
-    const safeDisplayText = escapeHtml(displayText);
-    const safeInitial = escapeHtml(displayText.charAt(0).toUpperCase());
+    const safeDisplayText = escapeHtmlContent(displayText);
+    const safeInitial = escapeHtmlContent(displayText.charAt(0).toUpperCase());
     const safeProfileImage = sanitizeProfileImageUrl(profileImage);
 
     if (safeProfileImage) {
-      return `<img src="${escapeHtml(safeProfileImage)}" alt="${safeDisplayText}" class="w-6 h-6 rounded-full object-cover mr-2 flex-shrink-0" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+      return `<img src="${escapeHtmlContent(safeProfileImage)}" alt="${safeDisplayText}" class="w-6 h-6 rounded-full object-cover mr-2 flex-shrink-0" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
          <div class="w-6 h-6 rounded-full bg-gradient-to-r from-purple-400 to-pink-400 flex items-center justify-center text-white text-xs font-bold mr-2 flex-shrink-0" style="display: none;">
            ${safeInitial}
          </div>`;
@@ -183,6 +281,12 @@ const PopupService = {
 
   /**
    * Create account item element for the dropdown
+   *
+   * @param account - Account record to render.
+   * @param displayText - Resolved label prioritizing nickname.
+   * @param profileImage - Optional avatar URL.
+   * @param isActive - Whether this account is currently active.
+   * @returns Dropdown option element.
    */
   createAccountItem(
     account: Account,
@@ -201,10 +305,10 @@ const PopupService = {
       <div class="flex items-center flex-1 min-w-0">
         ${avatarHTML}
         <div class="min-w-0 flex-1">
-          <div class="text-white/95 text-sm font-medium truncate">${escapeHtml(displayText)}</div>
+          <div class="text-white/95 text-sm font-medium truncate">${escapeHtmlContent(displayText)}</div>
           ${
             account.name !== displayText
-              ? `<div class="text-white/70 text-xs truncate">${escapeHtml(account.name)}</div>`
+              ? `<div class="text-white/70 text-xs truncate">${escapeHtmlContent(account.name)}</div>`
               : ""
           }
         </div>
@@ -336,13 +440,16 @@ const PopupService = {
   },
 
   /**
-   * Switch to a different account
+   * Switch to a different account and refresh popup UI and badge state.
+   *
+   * @param accountId - Target account identifier to activate.
    */
   async switchAccount(accountId: string): Promise<void> {
     const success = await AccountService.setActiveAccount(accountId);
     if (success) {
       const account = await AccountService.getAccountById(accountId);
       if (account) {
+        const version = ++this.seasonRefreshVersion;
         this.currentAccount = account;
         this.profileUrl = account.profileUrl;
         this.updatePopupAccountInfo(account);
@@ -353,13 +460,31 @@ const PopupService = {
         // Reload account list to update active status
         await this.loadPopupAccounts();
 
-        // Refresh data for the new account
-        if (account.arcadeData) {
-          PopupUIService.updateMainUI(
-            account.arcadeData,
+        // Render only this account's selected season. Never reuse another
+        // season's most recent default snapshot when switching accounts.
+        if (version !== this.seasonRefreshVersion) return;
+        PopupUIService.showLoadingState();
+        await this.initializeSeasonStatus();
+        const seasonData = await this.validSnapshot(
+          account.profileUrl,
+          account.arcadeData,
+        );
+        if (
+          version !== this.seasonRefreshVersion ||
+          this.currentAccount?.id !== account.id
+        )
+          return;
+        if (seasonData) {
+          if (!syncFacilitatorRulesFromApi(seasonData.facilitator)) {
+            resetFacilitatorRulesToFallback();
+          }
+          await PopupUIService.updateMainUI(
+            seasonData,
             Boolean(account.facilitatorProgram),
+            this.createAccountDisplayText(account),
           );
-          BadgeService.renderBadges(account.arcadeData.badges || []);
+          if (version !== this.seasonRefreshVersion) return;
+          BadgeService.renderBadges(seasonData.badges || []);
         } else {
           PopupUIService.showLoadingState();
           await this.refreshData();
@@ -396,13 +521,99 @@ const PopupService = {
   /**
    * Refresh arcade data
    */
+  /**
+   * Persist a default-season refresh for its original account.
+   * @param targetAccountId - Original account or null for standalone storage.
+   * @param refreshedData - Validated score snapshot.
+   * @param isCurrentRefresh - Check whether to refresh the visible badge.
+   * @returns Resolves after persistence and any badge refresh.
+   */
+  async persistDefaultScore(
+    targetAccountId: string | null,
+    refreshedData: ArcadeData,
+    isCurrentRefresh: () => boolean,
+  ): Promise<void> {
+    if (!targetAccountId) {
+      if (
+        !isCurrentRefresh() ||
+        (await AccountService.getActiveAccount()) ||
+        !isCurrentRefresh()
+      )
+        return;
+      await StorageService.saveArcadeData(refreshedData);
+      return;
+    }
+    // Persist specifically to the account that initiated the fetch to prevent
+    // cross-account corruption if the user switched accounts mid-request.
+    await AccountService.updateAccountArcadeData(
+      targetAccountId,
+      refreshedData,
+    );
+    if (isCurrentRefresh()) {
+      if (this.currentAccount) {
+        this.currentAccount.arcadeData = refreshedData;
+      }
+      await StorageService.refreshBadgeForActiveAccount().catch((error) =>
+        console.debug("Toolbar refresh failed", error),
+      );
+    }
+  },
+
+  /**
+   * Update the visible score and badges.
+   * @param refreshedData - Season-verified score.
+   * @returns Resolves when the popup is updated.
+   */
+  async renderRefreshedScore(refreshedData: ArcadeData): Promise<void> {
+    const version = this.seasonRefreshVersion;
+    try {
+      if (!syncFacilitatorRulesFromApi(refreshedData.facilitator))
+        resetFacilitatorRulesToFallback();
+    } catch (error) {
+      console.debug("Optional facilitator rules unavailable", error);
+    }
+    const displayName = this.currentAccount
+      ? this.createAccountDisplayText(this.currentAccount)
+      : undefined;
+    await PopupUIService.updateMainUI(
+      refreshedData,
+      Boolean(this.currentAccount?.facilitatorProgram),
+      displayName,
+    );
+    if (version === this.seasonRefreshVersion)
+      BadgeService.renderBadges(refreshedData.badges || []);
+  },
+
+  /**
+   * Refresh arcade data for the account active when the request started.
+   */
   async refreshData(): Promise<void> {
     if (!this.profileUrl) {
       return;
     }
 
-    const cachedArcadeData =
-      this.currentAccount?.arcadeData || (await StorageService.getArcadeData());
+    const targetAccountId = this.currentAccount?.id ?? null;
+    const requestProfileUrl = this.profileUrl;
+    const refreshVersion = ++this.seasonRefreshVersion;
+    /** @returns Whether this request still belongs to the visible account and season. */
+    const isCurrentRefresh = () =>
+      (this.currentAccount?.id ?? null) === targetAccountId &&
+      this.profileUrl === requestProfileUrl &&
+      this.seasonRefreshVersion === refreshVersion;
+    const originalAccount = this.currentAccount;
+    this.loadingRefresh = refreshVersion;
+    /**
+     * Restore the season-verified cached snapshot when this refresh is still current.
+     */
+    const restoreCachedSnapshotFallback = async () => {
+      const lastSaved = originalAccount
+        ? originalAccount.arcadeData
+        : await StorageService.getArcadeData();
+      const snapshot = await this.validSnapshot(requestProfileUrl, lastSaved);
+      if (isCurrentRefresh()) {
+        await this.restoreCachedDataOrShowError(snapshot);
+      }
+    };
 
     const refreshButtons = document.querySelectorAll(
       ".refresh-button",
@@ -418,63 +629,101 @@ const PopupService = {
     PopupUIService.showNumbersSkeleton();
 
     try {
+      // Validate against Hub after the score returns, including requests spanning a rollover.
       const arcadeData = await ArcadeApiService.fetchArcadeData(
-        this.profileUrl,
-      );
-
-      if (arcadeData) {
-        // Save to both new and old storage systems
-        await StorageService.saveArcadeData(arcadeData);
-
-        // Update current account if exists
-        if (this.currentAccount) {
-          await AccountService.updateAccountArcadeData(
-            this.currentAccount.id,
-            arcadeData,
-          );
-        }
-
-        PopupUIService.updateMainUI(
-          arcadeData,
-          Boolean(this.currentAccount?.facilitatorProgram),
+        requestProfileUrl,
+        undefined,
+        false,
+      ).catch((error) => {
+        console.debug("Score request failed", error);
+        return null;
+      });
+      if (refreshVersion !== this.seasonRefreshVersion) return;
+      await this.initializeSeasonStatus();
+      const expected = defaultSeason((await this.registry) ?? [])?.id;
+      if (refreshVersion !== this.seasonRefreshVersion) return;
+      if (
+        !expected ||
+        !arcadeData ||
+        !isUsablePopupScore(arcadeData) ||
+        !belongsToSeason(arcadeData, expected)
+      ) {
+        if (isCurrentRefresh()) await restoreCachedSnapshotFallback();
+        return;
+      }
+      const refreshedData = {
+        ...arcadeData,
+        lastUpdated: new Date().toISOString(),
+      };
+      const write = this.pendingScoreWrite.then(async () => {
+        if (refreshVersion !== this.seasonRefreshVersion) return;
+        await saveArcadeSeasonSnapshot(requestProfileUrl, refreshedData).catch(
+          (error) => console.debug("Optional season snapshot failed", error),
         );
-        BadgeService.renderBadges(arcadeData.badges || []);
-      } else {
-        await this.restoreCachedDataOrShowError(cachedArcadeData);
+        if (refreshVersion !== this.seasonRefreshVersion) return;
+        await this.persistDefaultScore(
+          targetAccountId,
+          refreshedData,
+          isCurrentRefresh,
+        );
+      });
+      this.pendingScoreWrite = write.catch((error) =>
+        console.debug("Account storage failed", error),
+      );
+      await this.pendingScoreWrite;
+      if (isCurrentRefresh()) {
+        await this.renderRefreshedScore(refreshedData);
       }
     } catch (error) {
       console.debug("Failed to refresh arcade data:", error);
-      this.restoreCachedDataOrShowError(cachedArcadeData).catch(
-        (restoreError) => {
+      const isSameActiveAccount = isCurrentRefresh();
+      if (isSameActiveAccount) {
+        await restoreCachedSnapshotFallback().catch((restoreError) => {
           console.debug("Failed to restore cached arcade data:", restoreError);
           PopupUIService.showErrorState();
-        },
-      );
+        });
+      }
     } finally {
-      // Hide loading state
-      PopupUIService.toggleClass(refreshIcons, this.SPINNER_CLASS, false);
-      PopupUIService.toggleButtonState(refreshButtons, false);
-      // Remove skeleton placeholders from numeric fields
-      PopupUIService.hideNumbersSkeleton();
+      if (this.loadingRefresh === refreshVersion) {
+        PopupUIService.toggleClass(refreshIcons, this.SPINNER_CLASS, false);
+        PopupUIService.toggleButtonState(refreshButtons, false);
+        PopupUIService.hideNumbersSkeleton();
+      }
     }
   },
 
+  /**
+   * Restore cached Arcade data into the popup UI or display an error state.
+   *
+   * @param cachedArcadeData - Previously stored Arcade snapshot when available.
+   */
   async restoreCachedDataOrShowError(
     cachedArcadeData: ArcadeData | null,
   ): Promise<void> {
+    const version = this.seasonRefreshVersion;
     if (!cachedArcadeData) {
+      BadgeService.renderBadges([]);
       PopupUIService.showErrorState();
       return;
     }
 
     try {
+      if (!syncFacilitatorRulesFromApi(cachedArcadeData.facilitator)) {
+        resetFacilitatorRulesToFallback();
+      }
+      const displayName = this.currentAccount
+        ? this.createAccountDisplayText(this.currentAccount)
+        : undefined;
       await PopupUIService.updateMainUI(
         cachedArcadeData,
         Boolean(this.currentAccount?.facilitatorProgram),
+        displayName,
       );
-      BadgeService.renderBadges(cachedArcadeData.badges || []);
+      if (version === this.seasonRefreshVersion)
+        BadgeService.renderBadges(cachedArcadeData.badges || []);
     } catch {
-      PopupUIService.showErrorState();
+      if (version === this.seasonRefreshVersion)
+        PopupUIService.showErrorState();
     }
   },
 

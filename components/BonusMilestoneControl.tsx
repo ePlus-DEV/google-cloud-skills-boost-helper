@@ -97,9 +97,11 @@ function BonusMilestoneControl() {
   }, []);
 
   useEffect(
+    /** Subscribes to active account/period changes so the control reflects updated storage state. */
     function subscribeToBonusMilestoneState() {
       reload().catch(() => null);
       return watchBonusMilestoneControlState(
+        /** Refreshes control state when active account or Arcade storage changes. */
         function reloadAfterAccountChange() {
           reload().catch(() => null);
         },
@@ -138,6 +140,10 @@ function BonusMilestoneControl() {
     setDialogOpen(true);
   }, [canConfirm, saving]);
 
+  /**
+   * Persists a confirmation change for the active Bonus Milestone and reconciles UI state
+   * with the actual persisted outcome instead of optimistically masking persistence failures.
+   */
   const persist = useCallback(async function persistBonusMilestoneChange(
     nextCompleted: boolean,
   ) {
@@ -146,9 +152,14 @@ function BonusMilestoneControl() {
 
     try {
       const nextState = await setActiveBonusMilestoneCompleted(nextCompleted);
+      if (nextState.completed !== nextCompleted) {
+        setState(nextState);
+        setErrorMessage(getMessage("bonusMilestoneError"));
+        return;
+      }
+
       setState({
         ...nextState,
-        completed: nextCompleted,
         appliedPoints:
           nextCompleted && nextState.appliedPoints <= 0
             ? CLAIM_BONUS_POINTS
