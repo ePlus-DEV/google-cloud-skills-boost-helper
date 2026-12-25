@@ -119,6 +119,54 @@ describe("public crawler access-code service", () => {
     expect(await lookupArcadeAccessCode("7564")).toBeNull();
   });
 
+  it("force refresh refetches despite fresh cache and throttles repeats", async () => {
+    await fakeBrowser.storage.local.set({
+      arcadeAccessCodesCrawlerV1: {
+        fetchedAt: TIME - 60 * 1000,
+        games: [{ ...game, accessCode: "1q-basecamp-00000" }],
+      },
+    });
+    const fetcher = vi.fn(() =>
+      Promise.resolve(new Response(JSON.stringify([game]))),
+    );
+    vi.stubGlobal("fetch", fetcher);
+
+    // Fresh cache would normally serve the stale code without fetching.
+    expect(await lookupArcadeAccessCode("7564")).toMatchObject({
+      code: "1q-basecamp-00000",
+    });
+    expect(fetcher).not.toHaveBeenCalled();
+
+    expect(
+      await lookupArcadeAccessCode("7564", { forceRefresh: true }),
+    ).toMatchObject({ code: game.accessCode, cached: false });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+
+    // A second forced lookup inside the 60s throttle window must not refetch.
+    expect(
+      await lookupArcadeAccessCode("7564", { forceRefresh: true }),
+    ).toMatchObject({ code: game.accessCode, cached: true });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("force refresh failure still returns the bounded cached fallback", async () => {
+    // Move past the forced-fetch throttle window used by the previous test.
+    vi.spyOn(Date, "now").mockReturnValue(TIME + 61 * 1000);
+    await fakeBrowser.storage.local.set({
+      arcadeAccessCodesCrawlerV1: {
+        fetchedAt: TIME,
+        games: [game],
+      },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new Error("offline"))),
+    );
+    expect(
+      await lookupArcadeAccessCode("7564", { forceRefresh: true }),
+    ).toMatchObject({ code: game.accessCode, cached: true });
+  });
+
   it("refuses unsupported IDs and responses that exceed the size limit", async () => {
     const fetcher = vi.fn(() =>
       Promise.resolve(

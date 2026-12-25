@@ -287,6 +287,9 @@ UIComponents renders the Solution action
 Current behavior:
 
 - Detects supported lab pages.
+- Waits for the lab outline anchor (`h2#step1`) and query text to render with a
+  bounded, single-observer `MutationObserver` wait (15 seconds, cancelled on
+  route change or cleanup) when lab content mounts asynchronously.
 - Extracts the lab title/query from the page.
 - Queries the configured solutions API.
 - Uses exact/normalized/fuzzy matching logic.
@@ -776,6 +779,11 @@ This keeps **current state** and **future state** from drifting into the same do
   with omitted credentials. The manifest grants this _single_ public crawler host.
 - Stores a public snapshot in extension-local storage for 30 minutes; when offline,
   a prior snapshot is only eligible for up to 12 hours and before the game's deadline.
+- Re-looks up the code when the Join dialog opens and no code is active yet
+  (page opened before publication, or the initial fetch failed). The forced
+  refresh bypasses the 30-minute cache window, is throttled in both the content
+  script (15 seconds) and the background service (60 seconds between forced
+  network fetches), and still falls back to the bounded cached snapshot offline.
 - Requires an `active`, non-reconstructed record with a well-formed Access Code and
   a future deadline. Duplicate conflicting IDs, unrecognized pages and unknown
   games produce no suggestion. No fuzzy title matching or invented codes.

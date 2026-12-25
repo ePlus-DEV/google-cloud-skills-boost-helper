@@ -10,6 +10,50 @@ const LAB_PATH_PATTERN =
 let activeDrawerInterval: ReturnType<typeof setInterval> | null = null;
 let activeDrawerTimeout: ReturnType<typeof setTimeout> | null = null;
 let activeProcessedRoute = "";
+let activeAnchorObserver: MutationObserver | null = null;
+let activeAnchorTimeout: ReturnType<typeof setTimeout> | null = null;
+let activeAnchorDebounceTimeout: ReturnType<typeof setTimeout> | null = null;
+let anchorWaitRoute = "";
+
+const LAB_ANCHOR_WAIT_TIMEOUT_MS = 15_000;
+const LAB_ANCHOR_CHECK_DEBOUNCE_MS = 100;
+
+/**
+ * Stop waiting for the lab anchor to render and release observer resources.
+ */
+function stopWaitingForLabAnchor(): void {
+  if (activeAnchorObserver !== null) {
+    activeAnchorObserver.disconnect();
+    activeAnchorObserver = null;
+  }
+  if (activeAnchorTimeout !== null) {
+    clearTimeout(activeAnchorTimeout);
+    activeAnchorTimeout = null;
+  }
+  if (activeAnchorDebounceTimeout !== null) {
+    clearTimeout(activeAnchorDebounceTimeout);
+    activeAnchorDebounceTimeout = null;
+  }
+  anchorWaitRoute = "";
+}
+
+/**
+ * Extract the preferred solution-search query from the current lab page.
+ * Prefers the clean title plus course ID so non-"Overview" outline task
+ * names do not dilute title similarity scores.
+ *
+ * @returns The search query, or an empty string when no lab text is rendered.
+ */
+function extractLabSearchQuery(): string {
+  const solutionQuery = SearchService.createSolutionMatchQuery();
+  const queryText = SearchService.extractQueryText();
+  const combinedQueryText = SearchService.createCombinedQuery();
+  if (import.meta.env.DEV) {
+    console.info("[LabService] Query text:", queryText);
+    console.info("[LabService] Combined query text:", combinedQueryText);
+  }
+  return solutionQuery || combinedQueryText || queryText;
+}
 
 /**
  * Locate the drawer credential container inside nested Google Skills shadow DOMs.
@@ -48,6 +92,7 @@ const LabService = {
    * Clear active drawer polling timers and remove stale injected solution widgets.
    */
   cleanupActiveResources(): void {
+    stopWaitingForLabAnchor();
     if (activeDrawerInterval !== null) {
       clearInterval(activeDrawerInterval);
       activeDrawerInterval = null;
@@ -67,9 +112,67 @@ const LabService = {
 
   /**
    * Use only h2#step1 as the anchor for UI injection
+   *
+   * @returns The anchor element, or null when it has not rendered yet.
    */
   validateOutlineContainer(): HTMLElement | null {
     return document.querySelector("h2#step1");
+  },
+
+  /**
+   * Wait for the lab anchor and query text to render, then process the page.
+   * Lab content often mounts asynchronously after the content script runs, so
+   * giving up on the first check would silently drop the Solution action.
+   * The wait is bounded, single-observer, and cancelled by route changes or
+   * cleanup so a stale lab cannot inject into the next page.
+   *
+   * @param waitRoute - Route that must still be current when the anchor appears.
+   */
+  waitForLabAnchorRendering(waitRoute: string): void {
+    if (anchorWaitRoute === waitRoute && activeAnchorObserver !== null) {
+      return;
+    }
+    stopWaitingForLabAnchor();
+    if (!document.body) return;
+    anchorWaitRoute = waitRoute;
+
+    /**
+     * Re-check anchor and query availability after debounced DOM mutations.
+     */
+    const checkAnchorAvailability = (): void => {
+      activeAnchorDebounceTimeout = null;
+      const currentRoute = `${window.location.origin}${window.location.pathname}`;
+      if (currentRoute !== waitRoute) {
+        stopWaitingForLabAnchor();
+        return;
+      }
+      if (!this.validateOutlineContainer() || !extractLabSearchQuery()) {
+        return;
+      }
+      stopWaitingForLabAnchor();
+      this.processLabPage().catch((error) => {
+        if (import.meta.env.DEV) {
+          console.warn("[LabService] Deferred processLabPage failed:", error);
+        }
+      });
+    };
+
+    activeAnchorObserver = new MutationObserver(() => {
+      if (activeAnchorDebounceTimeout !== null) {
+        clearTimeout(activeAnchorDebounceTimeout);
+      }
+      activeAnchorDebounceTimeout = setTimeout(
+        checkAnchorAvailability,
+        LAB_ANCHOR_CHECK_DEBOUNCE_MS,
+      );
+    });
+    activeAnchorObserver.observe(document.body, {
+      childList: true,
+      subtree: true,
+    });
+    activeAnchorTimeout = setTimeout(() => {
+      stopWaitingForLabAnchor();
+    }, LAB_ANCHOR_WAIT_TIMEOUT_MS);
   },
 
   /**
@@ -80,36 +183,25 @@ const LabService = {
     if (import.meta.env.DEV) {
       console.info("[LabService] Starting processLabPage");
     }
-    const anchor = this.validateOutlineContainer();
-    if (!anchor) {
-      if (import.meta.env.DEV) {
-        console.info("[LabService] No valid anchor found");
-      }
-      return;
-    }
-
     const currentRoute = `${window.location.origin}${window.location.pathname}`;
+    const anchor = this.validateOutlineContainer();
     if (
+      anchor &&
       activeProcessedRoute === currentRoute &&
       anchor.nextElementSibling?.classList.contains("eplus-lab-solution")
     ) {
       return;
     }
 
-    // Prefer the clean title + course ID query for solution matching so
-    // non-"Overview" outline task names do not dilute title similarity scores.
-    const solutionQuery = SearchService.createSolutionMatchQuery();
-    const queryText = SearchService.extractQueryText();
-    const combinedQueryText = SearchService.createCombinedQuery();
-    if (import.meta.env.DEV) {
-      console.info("[LabService] Query text:", queryText);
-      console.info("[LabService] Combined query text:", combinedQueryText);
-    }
-
-    const searchQuery = solutionQuery || combinedQueryText || queryText;
-    if (!searchQuery) {
+    const searchQuery = anchor ? extractLabSearchQuery() : "";
+    if (!anchor || !searchQuery) {
       if (import.meta.env.DEV) {
-        console.info("[LabService] No query text found, exiting");
+        console.info(
+          "[LabService] Anchor or query text not rendered yet, waiting",
+        );
+      }
+      if (this.isLabPage()) {
+        this.waitForLabAnchorRendering(currentRoute);
       }
       return;
     }
