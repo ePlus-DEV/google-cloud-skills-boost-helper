@@ -28,6 +28,7 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
+      WXT_ARCADE_SEASON_MOCK: "false"
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
       WXT_API_KEY: ${{ secrets.WXT_API_KEY }}
       WXT_API_URL: ${{ secrets.WXT_API_URL }}
@@ -42,13 +43,6 @@ jobs:
       WXT_FIREBASE_APP_ID: ${{ secrets.WXT_FIREBASE_APP_ID }}
       WXT_FIREBASE_FETCH_INTERVAL_MS: ${{ secrets.WXT_FIREBASE_FETCH_INTERVAL_MS }}
       WXT_FIREBASE_FETCH_TIMEOUT_MS: ${{ secrets.WXT_FIREBASE_FETCH_TIMEOUT_MS }}
-      FIREFOX_EXTENSION_ID: ${{ secrets.FIREFOX_EXTENSION_ID }}
-      FIREFOX_JWT_ISSUER: ${{ secrets.FIREFOX_JWT_ISSUER }}
-      FIREFOX_JWT_SECRET: ${{ secrets.FIREFOX_JWT_SECRET }}
-      CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
-      CHROME_CLIENT_ID: ${{ secrets.CHROME_CLIENT_ID }}
-      CHROME_CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
-      CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
 
     steps:
       - name: Verify release bot identity
@@ -91,6 +85,13 @@ jobs:
         run: |
           set -euo pipefail
 
+          python3 - <<'PY'
+          import os
+          from urllib.parse import urlsplit
+          url = urlsplit(os.environ["WXT_ARCADE_POINT_URL"])
+          if url.scheme != "https" or not url.hostname or url.hostname.split(".")[0] in {"localhost", "dev", "staging", "test", "127", "::1"}:
+              raise SystemExit("Expected a production HTTPS Arcade endpoint")
+          PY
           normalized="${WXT_ARCADE_POINT_URL//[[:space:]]/}"
           if [ -z "$normalized" ]; then
             echo "::error::WXT_ARCADE_POINT_URL is required for Arcade v3 releases."
@@ -116,6 +117,9 @@ jobs:
       - name: Prepare WXT types
         run: yarn wxt prepare
 
+      - name: Type check release
+        run: yarn compile
+
       - name: Run tests
         run: yarn test
 
@@ -128,6 +132,9 @@ jobs:
 
       - name: Audit Chrome Web Store permissions
         run: node scripts/audit-chrome-permissions.mjs
+
+      - name: Inspect distribution archives
+        run: python3 scripts/check-release-archives.py
 
       - name: Verify build outputs
         run: |
@@ -286,6 +293,14 @@ jobs:
           files: .output/*.zip
 
       - name: Submit to stores
+        env:
+          FIREFOX_EXTENSION_ID: ${{ secrets.FIREFOX_EXTENSION_ID }}
+          FIREFOX_JWT_ISSUER: ${{ secrets.FIREFOX_JWT_ISSUER }}
+          FIREFOX_JWT_SECRET: ${{ secrets.FIREFOX_JWT_SECRET }}
+          CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
+          CHROME_CLIENT_ID: ${{ secrets.CHROME_CLIENT_ID }}
+          CHROME_CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
+          CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
         run: |
           yarn wxt submit \
             --chrome-zip .output/*-chrome.zip \

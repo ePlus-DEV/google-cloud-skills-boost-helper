@@ -82,15 +82,23 @@ jobs:
           path: coverage/
           retention-days: 7
 
-      - name: Build extension with development preview requested
-        env:
-          WXT_ARCADE_SEASON_MOCK: "true"
-        run: yarn build
-
       - name: Build Firefox extension with development preview requested
         env:
           WXT_ARCADE_SEASON_MOCK: "true"
         run: yarn build:firefox
+
+      - name: Build browser packages
+        env:
+          WXT_ARCADE_SEASON_MOCK: "true"
+          WXT_ARCADE_SEASON_SCENARIO: "gap-2027-s1"
+        run: |
+          yarn zip
+          yarn zip:firefox --mv3
+          yarn zip -b edge
+          yarn zip -b opera
+
+      - name: Inspect distribution archives
+        run: python3 scripts/check-release-archives.py
 
       - name: Verify production bundles exclude the development preview
         run: |
@@ -110,3 +118,22 @@ jobs:
       - name: Exercise isolated popup timeline in Chrome and Firefox
         timeout-minutes: 2
         run: node scripts/check-season-browsers.mjs
+
+  tag-arcade-136:
+    name: Tag approved release 1.3.6
+    needs: ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release: publish 1.3.6 (#291)')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tag only the verified merge of PR 291
+        env:
+          GH_TOKEN: ${{ secrets.EPLUS_BOT_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "$(gh api user --jq .login)" = eplus-bot
+          gh api "repos/$GITHUB_REPOSITORY/pulls/291" | jq -e --arg sha "$GITHUB_SHA" '
+            .merged and .base.ref == "main" and .head.ref == "dev" and .merge_commit_sha == $sha
+          ' >/dev/null
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$GITHUB_SHA" --jq .content | base64 -d | jq -e '.version == "1.3.6"' >/dev/null
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/tags/1.3.6 -f sha="$GITHUB_SHA"
