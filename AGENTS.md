@@ -117,6 +117,8 @@ When implementing it:
 
 ## Security and privacy
 
+- Mandatory before permission-related merges and every release tag: follow the [permission review](CONTRIBUTING.md#permission-review-before-merge-and-release). Stop if upgrade impact is unknown or a new warning or disablement risk lacks explicit maintainer approval.
+
 - Do not log API secrets, signature values, cookies, session data, or sensitive payloads.
 - Treat extension-embedded build-time values as inspectable by users.
 - Keep trusted enforcement (validation, rate limiting, replay protection) server-side.
