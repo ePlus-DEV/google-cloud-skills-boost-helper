@@ -122,7 +122,8 @@ jobs:
   tag-arcade-136:
     name: Tag approved release 1.3.6
     needs: ci
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release: publish 1.3.6 (#291)')
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release: publish 1.3.6 (#291)')
     runs-on: ubuntu-latest
     steps:
       - name: Tag only the verified merge of PR 291
