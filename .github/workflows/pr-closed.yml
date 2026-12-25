@@ -1,7 +1,7 @@
 name: PR closed
 
 on:
-  pull_request_target:
+  pull_request:
     types: [closed]
 
 concurrency:
@@ -15,7 +15,12 @@ permissions:
 jobs:
   thank-you:
     runs-on: ubuntu-latest
-    if: github.event.pull_request.merged == true
+    # Fork and Dependabot PRs can receive read-only tokens.
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      github.actor != 'dependabot[bot]'
 
     steps:
       - name: Post Thank You Comment
@@ -24,7 +29,7 @@ jobs:
           comment: Thanks for helping make **Google Cloud Skills Boost - Helper** better!
         with:
           script: |
-            github.rest.issues.createComment({
+            await github.rest.issues.createComment({
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
