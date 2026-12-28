@@ -5,6 +5,7 @@ import {
   FACILITATOR_MILESTONE_REQUIREMENTS as SHARED_FACI_REQUIREMENTS,
   FACILITATOR_MILESTONE_POINTS as SHARED_FACI_POINTS,
   syncFacilitatorRulesFromApi,
+  calculateSkillPairPoints,
   calculateFacilitatorBonus,
   calculateMilestoneBonusBreakdown,
 } from "./facilitatorService";
@@ -234,7 +235,7 @@ const PopupUIService = {
     const currentBasePoints =
       (Number(current.games) || 0) +
       (Number(current.trivia) || 0) +
-      (Number(current.skills) || 0) * 0.5;
+      calculateSkillPairPoints(Number(current.skills));
     return (
       current.games >= requirements.games &&
       current.trivia >= requirements.trivia &&
@@ -1376,7 +1377,7 @@ const PopupUIService = {
     const currentBasePoints =
       (Number(current.games) || 0) +
       (Number(current.trivia) || 0) +
-      (Number(current.skills) || 0) * 0.5;
+      calculateSkillPairPoints(Number(current.skills));
     const basePointsRequired = Number(requirements.basePoints) || 0;
 
     const activeRequirements: boolean[] = [];

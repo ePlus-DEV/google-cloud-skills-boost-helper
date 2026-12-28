@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   getMilestoneNumber,
+  calculateSkillPairPoints,
   calculateFacilitatorBonus,
   calculateMilestoneBonusBreakdown,
   FACILITATOR_MILESTONE_REQUIREMENTS,
@@ -8,6 +9,14 @@ import {
   getFacilitatorBonusFromApi,
   syncFacilitatorRulesFromApi,
 } from "../../services/facilitatorService";
+
+describe("calculateSkillPairPoints", () => {
+  it("retains odd badge progress without awarding a fractional point", () => {
+    expect([0, 1, 2, 3, 99, 100].map(calculateSkillPairPoints)).toEqual([
+      0, 0, 1, 1, 49, 50,
+    ]);
+  });
+});
 
 describe("getMilestoneNumber", () => {
   it("returns 4 for ultimate", () => {

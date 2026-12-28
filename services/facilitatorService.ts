@@ -263,6 +263,15 @@ export function calculateMilestoneBonusBreakdown(
 }
 
 /**
+ * Count full Skill Badge pairs for local Arcade progress.
+ * @param skills - Completed Skill Badges from Facilitator counts.
+ * @returns Whole points earned from pairs.
+ */
+export function calculateSkillPairPoints(skills: number): number {
+  return Number.isFinite(skills) ? Math.max(0, Math.floor(skills / 2)) : 0;
+}
+
+/**
  * Normalize optional API counts into the internal scoring shape.
  */
 function normalizeCounts(faciCounts: FacilitatorCounts) {
@@ -276,7 +285,7 @@ function normalizeCounts(faciCounts: FacilitatorCounts) {
     trivia,
     skills,
     labfree,
-    basePoints: games + trivia + skills * 0.5,
+    basePoints: games + trivia + calculateSkillPairPoints(skills),
   };
 }
 
