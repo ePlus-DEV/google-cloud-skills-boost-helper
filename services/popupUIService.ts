@@ -5,6 +5,7 @@ import {
   FACILITATOR_MILESTONE_REQUIREMENTS as SHARED_FACI_REQUIREMENTS,
   FACILITATOR_MILESTONE_POINTS as SHARED_FACI_POINTS,
   syncFacilitatorRulesFromApi,
+  calculateSkillPairPoints,
   calculateFacilitatorBonus,
   calculateMilestoneBonusBreakdown,
 } from "./facilitatorService";
@@ -234,7 +235,7 @@ const PopupUIService = {
     const currentBasePoints =
       (Number(current.games) || 0) +
       (Number(current.trivia) || 0) +
-      (Number(current.skills) || 0) * 0.5;
+      calculateSkillPairPoints(Number(current.skills));
     return (
       current.games >= requirements.games &&
       current.trivia >= requirements.trivia &&
@@ -797,10 +798,9 @@ const PopupUIService = {
       includeFacilitator &&
       facilitatorGloballyEnabled &&
       data.facilitator?.bonusIncludedInTotal !== true;
-    const facilitatorBonus =
-      shouldCalculateBonus && faciCounts
-        ? calculateFacilitatorBonus(faciCounts)
-        : 0;
+    const facilitatorBonus = shouldCalculateBonus
+      ? calculateFacilitatorBonus(faciCounts, data.facilitator)
+      : 0;
 
     console.debug(
       `📊 Facilitator Bonus Calculation: account=${includeFacilitator}, global=${facilitatorGloballyEnabled}, bonus=${facilitatorBonus}`,
@@ -989,7 +989,7 @@ const PopupUIService = {
     }
 
     if (hasSeasonRules && faciCounts) {
-      this.updateMilestoneData(faciCounts);
+      this.updateMilestoneData(faciCounts, data.facilitator);
     }
 
     // Start countdown timer
@@ -1185,9 +1185,14 @@ const PopupUIService = {
   },
 
   /**
-   * Update milestone data with facilitator counts from API
+   * Render milestone progress and the additional bonus for one account.
+   * @param faciCounts - Completed badge counts.
+   * @param facilitator - Matching API bonus metadata, when available.
    */
-  updateMilestoneData(faciCounts: any): void {
+  updateMilestoneData(
+    faciCounts: any,
+    facilitator?: ArcadeData["facilitator"],
+  ): void {
     if (!faciCounts) return;
 
     const {
@@ -1198,7 +1203,10 @@ const PopupUIService = {
     } = faciCounts;
 
     // Calculate bonus breakdown using shared facilitator service
-    const bonusBreakdown = calculateMilestoneBonusBreakdown(faciCounts);
+    const bonusBreakdown = calculateMilestoneBonusBreakdown(
+      faciCounts,
+      facilitator,
+    );
 
     // Update each facilitator milestone
     for (const [milestone, requirements] of Object.entries(
@@ -1217,7 +1225,7 @@ const PopupUIService = {
     }
 
     // Update total bonus summary
-    const totalBonus = calculateFacilitatorBonus(faciCounts);
+    const totalBonus = bonusBreakdown.total;
     this.updateElementText("#total-facilitator-bonus", `${totalBonus} points`);
     // Update milestone bonus breakdown display and total
     this.updateBreakdownItems(bonusBreakdown);
@@ -1376,7 +1384,7 @@ const PopupUIService = {
     const currentBasePoints =
       (Number(current.games) || 0) +
       (Number(current.trivia) || 0) +
-      (Number(current.skills) || 0) * 0.5;
+      calculateSkillPairPoints(Number(current.skills));
     const basePointsRequired = Number(requirements.basePoints) || 0;
 
     const activeRequirements: boolean[] = [];

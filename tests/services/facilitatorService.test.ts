@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   getMilestoneNumber,
+  calculateSkillPairPoints,
   calculateFacilitatorBonus,
   calculateMilestoneBonusBreakdown,
   FACILITATOR_MILESTONE_REQUIREMENTS,
@@ -8,6 +9,14 @@ import {
   getFacilitatorBonusFromApi,
   syncFacilitatorRulesFromApi,
 } from "../../services/facilitatorService";
+
+describe("calculateSkillPairPoints", () => {
+  it("retains odd badge progress without awarding a fractional point", () => {
+    expect([0, 1, 2, 3, 99, 100].map(calculateSkillPairPoints)).toEqual([
+      0, 0, 1, 1, 49, 50,
+    ]);
+  });
+});
 
 describe("getMilestoneNumber", () => {
   it("returns 4 for ultimate", () => {
@@ -213,6 +222,23 @@ describe("calculateMilestoneBonusBreakdown", () => {
 });
 
 describe("API-provided Facilitator rules", () => {
+  it("uses the same API award for the breakdown and total", () => {
+    const counts = { faciGame: 12, faciSkill: 66, bonusMilestonePoints: 10 };
+    const api = {
+      milestoneBonusPoints: 0,
+      estimatedBonusPoints: 35,
+      bonusMilestonePoints: 0,
+    };
+    expect(calculateFacilitatorBonus(counts, api)).toBe(0);
+    expect(calculateMilestoneBonusBreakdown(counts, api).total).toBe(0);
+    expect(
+      calculateFacilitatorBonus(counts, { bonusIncludedInTotal: true }),
+    ).toBe(0);
+    expect(
+      calculateFacilitatorBonus(undefined, { milestoneBonusPoints: 5 }),
+    ).toBe(5);
+  });
+
   it("reads only the standard milestone bonus from API metadata", () => {
     expect(getFacilitatorBonusFromApi({ estimatedBonusPoints: 5 })).toBe(5);
     expect(

@@ -180,51 +180,29 @@ function getApiBonusMilestonePoints(
 }
 
 /**
- * Return the highest standard Facilitator milestone plus the separate Bonus
- * Milestone amount already calculated by the API for the self-reported flag.
+ * Resolve the additional bonus once for each account.
+ * @param faciCounts - Profile counts for older API responses.
+ * @param facilitator - Score metadata for the same account and season.
+ * @returns Points to add to the API base score.
  */
 export function calculateFacilitatorBonus(
   faciCounts: FacilitatorCounts | null | undefined,
+  facilitator?: FacilitatorApiMetadata,
 ): number {
-  if (!faciCounts) return 0;
-
-  const current = normalizeCounts(faciCounts);
-  let highestCompletedMilestone = 0;
-  let highestBonusPoints = 0;
-
-  for (const [milestoneKey, requirements] of Object.entries(
-    FACILITATOR_MILESTONE_REQUIREMENTS,
-  )) {
-    if (!isCompleted(current, requirements)) continue;
-
-    const points = FACILITATOR_MILESTONE_POINTS[milestoneKey] || 0;
-    const milestoneNum = getMilestoneNumber(milestoneKey);
-    if (milestoneNum > highestCompletedMilestone) {
-      highestCompletedMilestone = milestoneNum;
-      highestBonusPoints = points;
-    }
-  }
-
-  return highestBonusPoints + getApiBonusMilestonePoints(faciCounts);
+  return calculateMilestoneBonusBreakdown(faciCounts, facilitator).total;
 }
 
 /**
- * Return a per-milestone bonus breakdown while applying the highest-only rule.
- * `bonusMilestone` remains separate from the standard milestone map.
+ * Prefer the score API, including an explicit zero or an already applied bonus.
+ * @param faciCounts - Counts used only when the API omitted a standard bonus.
+ * @param facilitator - Current profile's Facilitator result.
+ * @returns Applied bonus and its highest qualifying milestone.
  */
 export function calculateMilestoneBonusBreakdown(
   faciCounts: FacilitatorCounts | null | undefined,
+  facilitator?: FacilitatorApiMetadata,
 ) {
-  if (!faciCounts) {
-    return {
-      milestones: { 1: 0, 2: 0, 3: 0, ultimate: 0 },
-      bonusMilestone: 0,
-      total: 0,
-      highestCompleted: 0,
-    };
-  }
-
-  const current = normalizeCounts(faciCounts);
+  const current = normalizeCounts(faciCounts ?? {});
   const milestoneBonus: Record<string, number> = {};
 
   for (const key of Object.keys(FACILITATOR_MILESTONE_REQUIREMENTS)) {
@@ -252,7 +230,24 @@ export function calculateMilestoneBonusBreakdown(
     }
   }
 
-  const bonusMilestone = getApiBonusMilestonePoints(faciCounts);
+  const included = facilitator?.bonusIncludedInTotal === true;
+  const standard = included ? 0 : getFacilitatorBonusFromApi(facilitator);
+  if (standard !== null) {
+    const key = normalizeMilestoneKey(facilitator?.estimatedMilestone ?? "");
+    highestBonusPoints = standard;
+    highestCompletedMilestone =
+      standard > 0 && key ? getMilestoneNumber(key) : 0;
+    for (const id of Object.keys(milestoneBonus)) {
+      milestoneBonus[id] = id === key ? standard : 0;
+    }
+  }
+  const applied = facilitator?.bonusMilestonePoints;
+  const bonusMilestone =
+    included || facilitator?.bonusMilestoneEnabled === false
+      ? 0
+      : typeof applied === "number" && Number.isFinite(applied) && applied >= 0
+        ? applied
+        : getApiBonusMilestonePoints(faciCounts);
 
   return {
     milestones: milestoneBonus,
@@ -260,6 +255,15 @@ export function calculateMilestoneBonusBreakdown(
     total: highestBonusPoints + bonusMilestone,
     highestCompleted: highestCompletedMilestone,
   };
+}
+
+/**
+ * Count full Skill Badge pairs for local Arcade progress.
+ * @param skills - Completed Skill Badges from Facilitator counts.
+ * @returns Whole points earned from pairs.
+ */
+export function calculateSkillPairPoints(skills: number): number {
+  return Number.isFinite(skills) ? Math.max(0, Math.floor(skills / 2)) : 0;
 }
 
 /**
@@ -276,7 +280,7 @@ function normalizeCounts(faciCounts: FacilitatorCounts) {
     trivia,
     skills,
     labfree,
-    basePoints: games + trivia + skills * 0.5,
+    basePoints: games + trivia + calculateSkillPairPoints(skills),
   };
 }
 
