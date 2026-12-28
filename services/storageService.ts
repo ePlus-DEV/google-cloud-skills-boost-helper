@@ -58,8 +58,8 @@ function calculateToolbarScore(
     participating &&
     eligible &&
     data.facilitator?.bonusIncludedInTotal !== true &&
-    data.faciCounts
-      ? calculateFacilitatorBonus(data.faciCounts)
+    (data.faciCounts || data.facilitator)
+      ? calculateFacilitatorBonus(data.faciCounts, data.facilitator)
       : 0;
   return (Number(base) || 0) + (Number(bonus) || 0);
 }

@@ -222,6 +222,23 @@ describe("calculateMilestoneBonusBreakdown", () => {
 });
 
 describe("API-provided Facilitator rules", () => {
+  it("uses the same API award for the breakdown and total", () => {
+    const counts = { faciGame: 12, faciSkill: 66, bonusMilestonePoints: 10 };
+    const api = {
+      milestoneBonusPoints: 0,
+      estimatedBonusPoints: 35,
+      bonusMilestonePoints: 0,
+    };
+    expect(calculateFacilitatorBonus(counts, api)).toBe(0);
+    expect(calculateMilestoneBonusBreakdown(counts, api).total).toBe(0);
+    expect(
+      calculateFacilitatorBonus(counts, { bonusIncludedInTotal: true }),
+    ).toBe(0);
+    expect(
+      calculateFacilitatorBonus(undefined, { milestoneBonusPoints: 5 }),
+    ).toBe(5);
+  });
+
   it("reads only the standard milestone bonus from API metadata", () => {
     expect(getFacilitatorBonusFromApi({ estimatedBonusPoints: 5 })).toBe(5);
     expect(
