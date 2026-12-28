@@ -235,7 +235,8 @@ export function calculateMilestoneBonusBreakdown(
   if (standard !== null) {
     const key = normalizeMilestoneKey(facilitator?.estimatedMilestone ?? "");
     highestBonusPoints = standard;
-    highestCompletedMilestone = standard > 0 && key ? getMilestoneNumber(key) : 0;
+    highestCompletedMilestone =
+      standard > 0 && key ? getMilestoneNumber(key) : 0;
     for (const id of Object.keys(milestoneBonus)) {
       milestoneBonus[id] = id === key ? standard : 0;
     }
