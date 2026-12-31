@@ -1,0 +1,94 @@
+{
+  "chrome": {
+    "permissions": [
+      "storage"
+    ],
+    "optional_permissions": null,
+    "host_permissions": [
+      "https://raw.githubusercontent.com/*"
+    ],
+    "optional_host_permissions": null,
+    "content_scripts": [
+      {
+        "matches": [
+          "https://skills.google/games/*",
+          "https://www.skills.google/games/*"
+        ],
+        "js": [
+          "content-scripts/arcade-access-code.js"
+        ]
+      },
+      {
+        "matches": [
+          "https://skills.google/course_templates/*/labs/*",
+          "https://skills.google/focuses/*",
+          "https://skills.google/games/*/labs/*",
+          "https://skills.google/my_account/profile*",
+          "https://skills.google/paths/*/course_templates/*/labs/*",
+          "https://www.skills.google/course_templates/*/labs/*",
+          "https://www.skills.google/focuses/*",
+          "https://www.skills.google/games/*/labs/*",
+          "https://www.skills.google/my_account/profile*",
+          "https://www.skills.google/paths/*/course_templates/*/labs/*"
+        ],
+        "js": [
+          "content-scripts/content.js"
+        ]
+      }
+    ],
+    "externally_connectable": null,
+    "oauth2": null,
+    "browser_specific_settings": {
+      "gecko": {
+        "id": "{71243e5a-8ec2-41a5-8ef5-f2861ebd8fed}"
+      }
+    },
+    "key": null
+  },
+  "firefox": {
+    "permissions": [
+      "storage"
+    ],
+    "optional_permissions": null,
+    "host_permissions": [
+      "https://raw.githubusercontent.com/*"
+    ],
+    "optional_host_permissions": null,
+    "content_scripts": [
+      {
+        "matches": [
+          "https://skills.google/games/*",
+          "https://www.skills.google/games/*"
+        ],
+        "js": [
+          "content-scripts/arcade-access-code.js"
+        ]
+      },
+      {
+        "matches": [
+          "https://skills.google/course_templates/*/labs/*",
+          "https://skills.google/focuses/*",
+          "https://skills.google/games/*/labs/*",
+          "https://skills.google/my_account/profile*",
+          "https://skills.google/paths/*/course_templates/*/labs/*",
+          "https://www.skills.google/course_templates/*/labs/*",
+          "https://www.skills.google/focuses/*",
+          "https://www.skills.google/games/*/labs/*",
+          "https://www.skills.google/my_account/profile*",
+          "https://www.skills.google/paths/*/course_templates/*/labs/*"
+        ],
+        "js": [
+          "content-scripts/content.js"
+        ]
+      }
+    ],
+    "externally_connectable": null,
+    "oauth2": null,
+    "browser_specific_settings": {
+      "gecko": {
+        "id": "{71243e5a-8ec2-41a5-8ef5-f2861ebd8fed}"
+      }
+    },
+    "key": null
+  }
+}

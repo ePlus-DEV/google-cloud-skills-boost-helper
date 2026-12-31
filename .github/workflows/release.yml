@@ -123,6 +123,9 @@ jobs:
       - name: Run tests
         run: yarn test
 
+      - name: Compare Arcade scores with the pinned web calculator
+        run: node scripts/check-arcade-parity.mjs
+
       - name: Build browser packages
         run: |
           yarn zip

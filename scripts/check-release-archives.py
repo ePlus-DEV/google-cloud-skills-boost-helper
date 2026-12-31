@@ -42,6 +42,12 @@ for platform in ("chrome", "firefox", "edge", "opera", "sources"):
             manifest = json.loads(package.read("manifest.json"))
             if manifest["version"] != version or manifest["manifest_version"] != 3:
                 raise SystemExit(f"Unexpected manifest version in {platform}")
+            # GitHub release 1.3.6. Edge and Opera shipped identical Chrome ZIPs.
+            baseline = json.loads(Path("scripts/permissions-1.3.6.json").read_text())
+            expected = baseline["firefox" if platform == "firefox" else "chrome"]
+            changed = [key for key, value in expected.items() if manifest.get(key) != value]
+            if changed:
+                raise SystemExit(f"Review upgrade access changes in {platform}: {changed}")
             popup = manifest["action"]["default_popup"].lstrip("/")
             if popup not in package.namelist():
                 raise SystemExit(f"Missing popup in {platform}")
