@@ -476,6 +476,15 @@
   "specialPointsLabel": {
     "message": "Points spéciaux"
   },
+  "arcadeEstimatedStart": {
+    "message": "Début estimé d’Arcade"
+  },
+  "arcadeNextStart": {
+    "message": "Prochain début d’Arcade"
+  },
+  "arcadeWaiting": {
+    "message": "En attente de confirmation de la saison"
+  },
   "arcadeSeasonCountdown": {
     "message": "Compte à rebours de la saison Arcade"
   },

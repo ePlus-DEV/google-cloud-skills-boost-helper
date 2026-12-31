@@ -1,3 +1,9 @@
+import {
+  arcadeTarget,
+  scheduledStarts,
+  hubSeasonDeadline,
+  validatedDeadline,
+} from "../utils/arcadeCountdown";
 import { seasonTiers } from "../utils/popupSeason";
 import type { ArcadeData, Milestone, UIUpdateData } from "../types";
 import { LEGACY_ARCADE_DEADLINE } from "../utils/arcadeSeason";
@@ -12,13 +18,385 @@ import {
   calculateMilestoneBonusBreakdown,
 } from "./facilitatorService";
 
+const templates = new WeakMap<HTMLElement, Node[]>();
 const _numberFormat = new Intl.NumberFormat(navigator.language);
+
+/** Format the local deadline and timezone without losing half-hour offsets.
+ * @param date - Absolute countdown deadline.
+ * @returns Local date, time and UTC offset.
+ */
+function formatCountdownDeadlineLabel(date: Date): string {
+  try {
+    const locale = navigator.language || "en-US";
+    const time = date.toLocaleTimeString(locale, {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+    const dateText = date.toLocaleDateString(locale, {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    });
+    const offset = -date.getTimezoneOffset();
+    const hours = Math.floor(Math.abs(offset) / 60);
+    const minutes = Math.abs(offset) % 60;
+    const sign = offset >= 0 ? "+" : "-";
+    const timezone = `GMT${sign}${hours}${minutes > 0 ? `:${String(minutes).padStart(2, "0")}` : ""}`;
+    return `${time} ${dateText} (${timezone})`;
+  } catch (error) {
+    console.debug("Countdown date formatting fallback:", error);
+    return date.toISOString();
+  }
+}
+
+/** Resolve a localized countdown string.
+ * @param key - Extension localization key.
+ * @returns Localized message.
+ */
+function getCountdownMessage(key: string): string {
+  return browser.i18n.getMessage(
+    key as Parameters<typeof browser.i18n.getMessage>[0],
+  );
+}
+
+/** Render a localized completion message for an expired countdown.
+ * @param program - Countdown program.
+ * @returns Localized completion markup.
+ */
+function renderEndedCountdownState(program: string | undefined): string {
+  const isArcade = program?.toLowerCase() === "arcade";
+  const accent = isArcade ? "text-sky-400" : "text-red-400";
+  const detail = isArcade ? "text-sky-300/70" : "text-red-300/70";
+  const icon = isArcade ? "fa-gamepad" : "fa-clock";
+  const messageKey = isArcade
+    ? "arcadeDeadlinePassed"
+    : "facilitatorDeadlinePassed";
+  return [
+    '<div class="text-center ',
+    accent,
+    '">',
+    '<i class="fa-solid ',
+    icon,
+    ' text-2xl mb-2"></i>',
+    '<div class="font-bold">',
+    getCountdownMessage("programEnded"),
+    "</div>",
+    '<div class="text-xs ',
+    detail,
+    '">',
+    getCountdownMessage(messageKey),
+    "</div>",
+    "</div>",
+  ].join("");
+}
+
+/** Fill all four countdown digits, including the expired zero state.
+ * @param el - Countdown card.
+ * @param diff - Remaining milliseconds.
+ */
+function renderCountdownDigits(el: HTMLElement, diff: number): void {
+  const duration = Math.max(0, diff);
+  const values = [
+    [".countdown-days", Math.floor(duration / 86400000)],
+    [".countdown-hours", Math.floor((duration % 86400000) / 3600000)],
+    [".countdown-minutes", Math.floor((duration % 3600000) / 60000)],
+    [".countdown-seconds", Math.floor((duration % 60000) / 1000)],
+  ] as const;
+  for (const [selector, value] of values) {
+    const node = el.querySelector<HTMLElement>(selector);
+    if (node) node.textContent = String(value).padStart(2, "0");
+  }
+}
+
+/** Ensure Arcade countdown exists when Facilitator has expired.
+ * @returns Arcade card and whether it was just created.
+ */
+function ensureArcadeInstance(): { element: HTMLElement; created: boolean } {
+  const existing = document.querySelector<HTMLElement>(
+    '.countdown-instance[data-program="arcade"]',
+  );
+  if (existing) return { element: existing, created: false };
+  const container =
+    document.querySelector("#milestones-section") ||
+    document.querySelector("#countdown-container") ||
+    document.body;
+  const wrapper = document.createElement("div");
+  wrapper.className =
+    "countdown-card countdown-instance bg-gradient-to-r from-sky-500/20 to-indigo-500/20 backdrop-blur-md rounded-lg p-3 border border-sky-400/30";
+  wrapper.setAttribute("data-program", "arcade");
+  wrapper.setAttribute("data-countdown-key", "countdown_deadline_arcade");
+  wrapper.setAttribute("data-countdown-toggle-key", "countdown_enabled_arcade");
+  wrapper.innerHTML = `
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center">
+                <i class="fa-solid fa-gamepad text-sky-400 text-lg mr-2"></i>
+                <span class="text-white font-bold text-sm" data-i18n="arcadeSeasonCountdown">
+                  Arcade Season Countdown
+                </span>
+              </div>
+              <div class="text-xs text-sky-300/70 countdown-deadline-label" title="Configuration source will be displayed here">
+                <span data-i18n="labelLoading">Loading...</span>
+              </div>
+            </div>
+            <div class="flex items-center justify-center space-x-4 text-center">
+              <div class="bg-black/20 rounded-lg p-2 min-w-[50px]">
+                <div class="text-sky-400 font-bold text-lg countdown-days">00</div>
+                <div class="text-sky-300/70 text-xs" data-i18n="labelDays">Days</div>
+              </div>
+              <div class="text-sky-400 text-lg">:</div>
+              <div class="bg-black/20 rounded-lg p-2 min-w-[50px]">
+                <div class="text-sky-400 font-bold text-lg countdown-hours">00</div>
+                <div class="text-sky-300/70 text-xs" data-i18n="labelHours">Hours</div>
+              </div>
+              <div class="text-sky-400 text-lg">:</div>
+              <div class="bg-black/20 rounded-lg p-2 min-w-[50px]">
+                <div class="text-sky-400 font-bold text-lg countdown-minutes">00</div>
+                <div class="text-sky-300/70 text-xs" data-i18n="labelMinutes">Minutes</div>
+              </div>
+              <div class="text-sky-400 text-lg">:</div>
+              <div class="bg-black/20 rounded-lg p-2 min-w-[50px]">
+                <div class="text-sky-400 font-bold text-lg countdown-seconds">00</div>
+                <div class="text-sky-300/70 text-xs" data-i18n="labelSeconds">Seconds</div>
+              </div>
+            </div>
+            <div class="text-xs text-sky-300/70 mt-2 text-center">
+              <i class="fa-solid fa-bolt mr-1"></i>
+              <span data-i18n="arcadeMotivation">Keep the momentum going and climb the Arcade leaderboard!</span>
+            </div>
+          `;
+  container.appendChild(wrapper);
+  return { element: wrapper, created: true };
+}
+
+/** Clear a previously registered countdown interval.
+ * @param intervals - Active intervals by card ID.
+ * @param id - Countdown card identifier.
+ */
+function clearCountdownInterval(
+  intervals: Map<string, number>,
+  id: string,
+): void {
+  const timerId = intervals.get(id);
+  if (timerId === undefined) return;
+  clearInterval(timerId);
+  intervals.delete(id);
+}
+
+type CountdownRemoteConfig = Pick<
+  typeof import("./firebaseService").default,
+  "getStringParam" | "getBooleanParam"
+>;
+
+type CountdownConfiguration = {
+  fallbackDeadline: string;
+  deadlineDate: Date;
+  remoteEnd: string | null;
+  enabled?: boolean;
+};
+
+/**
+ * Read each card's remote settings without changing the DOM during an async request.
+ * @param remoteConfig - Firebase configuration provider.
+ * @param element - Countdown card and its configuration keys.
+ * @param facilitatorDeadline - Default deadline for the Facilitator program.
+ * @returns Resolved deadline and optional availability toggle.
+ */
+async function readCountdownConfiguration(
+  remoteConfig: CountdownRemoteConfig,
+  element: HTMLElement,
+  facilitatorDeadline: string,
+): Promise<CountdownConfiguration> {
+  const isArcade = element.dataset.program?.toLowerCase() === "arcade";
+  const suffix = isArcade ? "arcade" : "facilitator";
+  const key = element.dataset.countdownKey || `countdown_deadline_${suffix}`;
+  const toggle =
+    element.dataset.countdownToggleKey || `countdown_enabled_${suffix}`;
+  const fallbackDeadline =
+    isArcade || key.toLowerCase().includes("arcade")
+      ? import.meta.env.WXT_COUNTDOWN_DEADLINE_ARCADE || LEGACY_ARCADE_DEADLINE
+      : facilitatorDeadline;
+  const config: CountdownConfiguration = {
+    fallbackDeadline,
+    deadlineDate: new Date(fallbackDeadline),
+    remoteEnd: null,
+  };
+  try {
+    const [deadline, enabled] = await Promise.all([
+      remoteConfig.getStringParam(key, fallbackDeadline),
+      remoteConfig.getBooleanParam(toggle, true),
+    ]);
+    config.enabled = enabled;
+    config.remoteEnd = validatedDeadline(deadline);
+    const configured = new Date(deadline);
+    if (!Number.isNaN(configured.getTime())) config.deadlineDate = configured;
+  } catch (error) {
+    console.debug("Using fallback countdown configuration:", error);
+  }
+  return config;
+}
+
+/**
+ * Read the public Hub schedule and optional remote start override for display.
+ * @param remoteConfig - Firebase configuration provider.
+ * @param config - Deadline configuration for the card.
+ * @returns Display-only Arcade target; no scoring season is selected here.
+ */
+async function resolveArcadeCountdownTarget(
+  remoteConfig: CountdownRemoteConfig,
+  config: CountdownConfiguration,
+): Promise<ReturnType<typeof arcadeTarget>> {
+  const [registry, start] = await Promise.all([
+    import("../utils/arcadeSeasonStorage")
+      .then((module) => module.fetchArcadeRegistry())
+      .catch(() => null),
+    remoteConfig.getStringParam("countdown_start_arcade", "").catch(() => ""),
+  ]);
+  const entries = (registry as { seasons?: unknown } | null)?.seasons;
+  const end = validatedDeadline(hubSeasonDeadline(registry));
+  const { fallbackDeadline, remoteEnd } = config;
+  return arcadeTarget(
+    {
+      deadline: remoteEnd ?? validatedDeadline(fallbackDeadline),
+      source:
+        remoteEnd && remoteEnd !== fallbackDeadline
+          ? "remote"
+          : import.meta.env.WXT_COUNTDOWN_DEADLINE_ARCADE
+            ? "env"
+            : "season-fallback",
+    },
+    {
+      deadline: end ?? validatedDeadline(fallbackDeadline),
+      source: "hub",
+      starts: Array.isArray(entries) ? scheduledStarts(entries) : [],
+    },
+    start,
+    Date.now(),
+  );
+}
+
+/**
+ * Restore the original countdown markup and localize an upcoming launch.
+ * @param element - Arcade countdown card.
+ * @param target - Resolved display target.
+ */
+function renderArcadeCountdownTarget(
+  element: HTMLElement,
+  target: ReturnType<typeof arcadeTarget>,
+): void {
+  if (!templates.has(element))
+    templates.set(element, Array.from(element.childNodes));
+  element.replaceChildren(
+    ...(templates.get(element) ?? []).map((node) => node.cloneNode(true)),
+  );
+  const heading = element.querySelector<HTMLElement>(
+    "[data-i18n=arcadeSeasonCountdown]",
+  );
+  if (!heading || !target.upcoming) return;
+  const key =
+    target.source === "estimate" ? "arcadeEstimatedStart" : "arcadeNextStart";
+  heading.dataset.i18n = key;
+  heading.textContent = getCountdownMessage(key);
+}
+
+/**
+ * Update a card immediately and keep at most one interval for it.
+ * @param element - Countdown card.
+ * @param deadlineDate - Absolute display deadline.
+ * @param upcoming - Whether expiry means waiting for launch.
+ * @param intervals - Active intervals by card ID.
+ * @param id - Countdown card identifier.
+ * @param markExpired - Completion handler for an ended program.
+ */
+function startCountdownTimer(
+  element: HTMLElement,
+  deadlineDate: Date,
+  upcoming: boolean,
+  intervals: Map<string, number>,
+  id: string,
+  markExpired: () => void,
+): void {
+  /** Refresh digits and terminate the timer when the deadline passes. */
+  const updateCountdown = (): void => {
+    const diff = deadlineDate.getTime() - Date.now();
+    if (diff <= 0) {
+      if (upcoming) element.textContent = getCountdownMessage("arcadeWaiting");
+      else markExpired();
+      clearCountdownInterval(intervals, id);
+      return;
+    }
+    renderCountdownDigits(element, diff);
+  };
+  updateCountdown();
+  if (deadlineDate.getTime() <= Date.now()) return;
+  clearCountdownInterval(intervals, id);
+  intervals.set(id, setInterval(updateCountdown, 1000) as unknown as number);
+}
+
+/**
+ * Resolve and render a card only while the initiating refresh remains current.
+ * @param remoteConfig - Firebase configuration provider.
+ * @param element - Countdown card.
+ * @param facilitatorDeadline - Fallback Facilitator deadline.
+ * @param intervals - Active intervals by card ID.
+ * @param id - Countdown card identifier.
+ * @param isCurrent - Whether the refresh still owns the countdown.
+ * @param markExpired - Handler for an expired program.
+ */
+async function configureCountdownCard(
+  remoteConfig: CountdownRemoteConfig,
+  element: HTMLElement,
+  facilitatorDeadline: string,
+  intervals: Map<string, number>,
+  id: string,
+  isCurrent: () => boolean,
+  markExpired: (element: HTMLElement, program: string | undefined) => void,
+): Promise<void> {
+  clearCountdownInterval(intervals, id);
+  const config = await readCountdownConfiguration(
+    remoteConfig,
+    element,
+    facilitatorDeadline,
+  );
+  if (!isCurrent()) return;
+  if (config.enabled !== undefined)
+    element.classList.toggle("hidden", !config.enabled);
+  if (config.enabled === false) return;
+
+  const program = element.dataset.program;
+  let deadlineDate = config.deadlineDate;
+  let upcoming = false;
+  if (program?.toLowerCase() === "arcade") {
+    const target = await resolveArcadeCountdownTarget(remoteConfig, config);
+    if (!isCurrent()) return;
+    if (!target.deadline) {
+      markExpired(element, program);
+      return;
+    }
+    deadlineDate = new Date(target.deadline);
+    upcoming = Boolean(target.upcoming);
+    renderArcadeCountdownTarget(element, target);
+  }
+
+  const label = element.querySelector<HTMLElement>(".countdown-deadline-label");
+  if (label && !Number.isNaN(deadlineDate.getTime()))
+    label.textContent = formatCountdownDeadlineLabel(deadlineDate);
+  if (deadlineDate.getTime() <= Date.now()) {
+    markExpired(element, program);
+    return;
+  }
+  startCountdownTimer(element, deadlineDate, upcoming, intervals, id, () =>
+    markExpired(element, program),
+  );
+}
 
 /**
  * Service to handle UI operations for popup and options
  */
 const PopupUIService = {
   scoreRenderVersion: 0,
+  _countdownRunToken: 0,
+  _countdownIntervals: new Map<string, number>(),
   allowSeasonMilestones: true,
   // No persistent timers now; we use small spinner icon indicators next to numeric fields
   // Cached milestones loaded from Firebase Remote Config (falls back to defaults on error)
@@ -1645,278 +2023,59 @@ Details:
    * while deduplicating concurrent startup invocations.
    */
   async startFacilitatorCountdown(): Promise<void> {
-    const runToken = ((this as any)._countdownRunToken || 0) + 1;
-    (this as any)._countdownRunToken = runToken;
+    const runToken = ++this._countdownRunToken;
     const firebaseService = (await import("./firebaseService")).default;
-    if ((this as any)._countdownRunToken !== runToken) return;
-
-    // Keep intervals on this service to prevent duplicate timers after refresh.
-    if (!(this as any)._countdownIntervals) {
-      (this as any)._countdownIntervals = new Map<string, number>();
-    }
-    const intervals: Map<string, number> = (this as any)._countdownIntervals;
+    if (this._countdownRunToken !== runToken) return;
+    const intervals = this._countdownIntervals;
     let createdArcadeInstance = false;
-
-    const now = new Date();
-    const currentYear = now.getFullYear();
-    const defaultFacilitatorDeadline =
+    const facilitatorDeadline =
       import.meta.env.WXT_COUNTDOWN_DEADLINE_FACILITATOR ||
-      `${currentYear}-12-31T23:59:59+05:30`;
+      `${new Date().getFullYear()}-12-31T23:59:59+05:30`;
 
-    /** Return the configured Arcade deadline or the last known season cutoff. */
-    const getArcadeDefaultDeadline = (): string => {
-      const envDeadline = import.meta.env.WXT_COUNTDOWN_DEADLINE_ARCADE;
-      if (envDeadline) return envDeadline;
-      return LEGACY_ARCADE_DEADLINE;
-    };
-
-    /** Pick the fallback deadline from the countdown's program and remote key. */
-    const getProgramDefaultDeadline = (
-      program: string | undefined,
-      key: string,
-    ): string => {
-      const isArcade =
-        program?.toLowerCase() === "arcade" ||
-        key.toLowerCase().includes("arcade");
-      return isArcade ? getArcadeDefaultDeadline() : defaultFacilitatorDeadline;
-    };
-
-    /** Format the local deadline and timezone without losing half-hour offsets. */
-    const formatCountdownDeadlineLabel = (date: Date): string => {
-      try {
-        const locale = navigator.language || "en-US";
-        const time = date.toLocaleTimeString(locale, {
-          hour: "2-digit",
-          minute: "2-digit",
-          hour12: false,
-        });
-        const dateText = date.toLocaleDateString(locale, {
-          day: "2-digit",
-          month: "2-digit",
-          year: "numeric",
-        });
-        const offset = -date.getTimezoneOffset();
-        const hours = Math.floor(Math.abs(offset) / 60);
-        const minutes = Math.abs(offset) % 60;
-        const sign = offset >= 0 ? "+" : "-";
-        const timezone = `GMT${sign}${hours}${minutes > 0 ? `:${String(minutes).padStart(2, "0")}` : ""}`;
-        return `${time} ${dateText} (${timezone})`;
-      } catch (error) {
-        console.debug("Countdown date formatting fallback:", error);
-        return date.toISOString();
-      }
-    };
-
-    /** Resolve a localized countdown string. */
-    const getMessage = (key: string): string =>
-      browser.i18n.getMessage(
-        key as Parameters<typeof browser.i18n.getMessage>[0],
-      );
-
-    /** Render a localized completion message for an expired countdown. */
-    const renderEndedState = (program: string | undefined): string => {
-      const isArcade = program?.toLowerCase() === "arcade";
-      const accent = isArcade ? "text-sky-400" : "text-red-400";
-      const detail = isArcade ? "text-sky-300/70" : "text-red-300/70";
-      const icon = isArcade ? "fa-gamepad" : "fa-clock";
-      const messageKey = isArcade
-        ? "arcadeDeadlinePassed"
-        : "facilitatorDeadlinePassed";
-      return [
-        '<div class="text-center ',
-        accent,
-        '">',
-        '<i class="fa-solid ',
-        icon,
-        ' text-2xl mb-2"></i>',
-        '<div class="font-bold">',
-        getMessage("programEnded"),
-        "</div>",
-        '<div class="text-xs ',
-        detail,
-        '">',
-        getMessage(messageKey),
-        "</div>",
-        "</div>",
-      ].join("");
-    };
-
-    /** Fill all four countdown digits, including the expired zero state. */
-    const renderCountdownDigits = (el: HTMLElement, diff: number): void => {
-      const duration = Math.max(0, diff);
-      const values = [
-        [".countdown-days", Math.floor(duration / 86400000)],
-        [".countdown-hours", Math.floor((duration % 86400000) / 3600000)],
-        [".countdown-minutes", Math.floor((duration % 3600000) / 60000)],
-        [".countdown-seconds", Math.floor((duration % 60000) / 1000)],
-      ] as const;
-      for (const [selector, value] of values) {
-        const node = el.querySelector<HTMLElement>(selector);
-        if (node) node.textContent = String(value).padStart(2, "0");
-      }
-    };
-
-    /** Ensure Arcade countdown exists when Facilitator has expired. */
-    const ensureArcadeInstance = (): HTMLElement => {
-      const existing = document.querySelector<HTMLElement>(
-        '.countdown-instance[data-program="arcade"]',
-      );
-      if (existing) return existing;
-      const container =
-        document.querySelector("#milestones-section") ||
-        document.querySelector("#countdown-container") ||
-        document.body;
-      const wrapper = document.createElement("div");
-      wrapper.className =
-        "countdown-card countdown-instance bg-gradient-to-r from-sky-500/20 to-indigo-500/20 backdrop-blur-md rounded-lg p-3 border border-sky-400/30";
-      wrapper.setAttribute("data-program", "arcade");
-      wrapper.setAttribute("data-countdown-key", "countdown_deadline_arcade");
-      wrapper.setAttribute(
-        "data-countdown-toggle-key",
-        "countdown_enabled_arcade",
-      );
-      wrapper.innerHTML = `
-                <div class="flex items-center justify-between mb-2">
-                  <div class="flex items-center">
-                    <i class="fa-solid fa-gamepad text-sky-400 text-lg mr-2"></i>
-                    <span class="text-white font-bold text-sm" data-i18n="arcadeSeasonCountdown">
-                      Arcade Season Countdown
-                    </span>
-                  </div>
-                  <div class="text-xs text-sky-300/70 countdown-deadline-label" title="Configuration source will be displayed here">
-                    <span data-i18n="labelLoading">Loading...</span>
-                  </div>
-                </div>
-                <div class="flex items-center justify-center space-x-4 text-center">
-                  <div class="bg-black/20 rounded-lg p-2 min-w-[50px]">
-                    <div class="text-sky-400 font-bold text-lg countdown-days">00</div>
-                    <div class="text-sky-300/70 text-xs" data-i18n="labelDays">Days</div>
-                  </div>
-                  <div class="text-sky-400 text-lg">:</div>
-                  <div class="bg-black/20 rounded-lg p-2 min-w-[50px]">
-                    <div class="text-sky-400 font-bold text-lg countdown-hours">00</div>
-                    <div class="text-sky-300/70 text-xs" data-i18n="labelHours">Hours</div>
-                  </div>
-                  <div class="text-sky-400 text-lg">:</div>
-                  <div class="bg-black/20 rounded-lg p-2 min-w-[50px]">
-                    <div class="text-sky-400 font-bold text-lg countdown-minutes">00</div>
-                    <div class="text-sky-300/70 text-xs" data-i18n="labelMinutes">Minutes</div>
-                  </div>
-                  <div class="text-sky-400 text-lg">:</div>
-                  <div class="bg-black/20 rounded-lg p-2 min-w-[50px]">
-                    <div class="text-sky-400 font-bold text-lg countdown-seconds">00</div>
-                    <div class="text-sky-300/70 text-xs" data-i18n="labelSeconds">Seconds</div>
-                  </div>
-                </div>
-                <div class="text-xs text-sky-300/70 mt-2 text-center">
-                  <i class="fa-solid fa-bolt mr-1"></i>
-                  <span data-i18n="arcadeMotivation">Keep the momentum going and climb the Arcade leaderboard!</span>
-                </div>
-              `;
-      container.appendChild(wrapper);
-      createdArcadeInstance = true;
-      return wrapper;
-    };
-
-    /** Stop an expired countdown and expose Arcade countdown when needed. */
+    /**
+     * Render an ended program and make the Arcade countdown available.
+     * @param element - Expired countdown card.
+     * @param program - Expired program.
+     */
     const markExpired = (
-      el: HTMLElement,
+      element: HTMLElement,
       program: string | undefined,
     ): void => {
-      renderCountdownDigits(el, 0);
-      el.innerHTML = renderEndedState(program);
+      if (program === "arcade" && !templates.has(element))
+        templates.set(element, Array.from(element.childNodes));
+      renderCountdownDigits(element, 0);
+      element.innerHTML = renderEndedCountdownState(program);
       if (program?.toLowerCase() !== "facilitator") return;
-      const arcade = ensureArcadeInstance();
+      const { element: arcade, created } = ensureArcadeInstance();
+      if (created) createdArcadeInstance = true;
       this.showCountdownDisplay();
       arcade.classList.remove("hidden");
     };
 
-    /** Clear a previously registered countdown interval. */
-    const clearIntervalById = (id: string): void => {
-      const timerId = intervals.get(id);
-      if (timerId === undefined) return;
-      clearInterval(timerId);
-      intervals.delete(id);
-    };
-
     try {
-      if (!firebaseService.isInitialized()) {
-        await firebaseService.initialize();
-      }
+      if (!firebaseService.isInitialized()) await firebaseService.initialize();
     } catch (error) {
-      // Remote Config initialization is optional; each instance falls back.
       console.debug("Countdown Firebase initialization fallback:", error);
     }
-    if ((this as any)._countdownRunToken !== runToken) return;
+    if (this._countdownRunToken !== runToken) return;
 
     const instances = Array.from(
       document.querySelectorAll<HTMLElement>(".countdown-instance"),
     );
-    for (const [idx, el] of instances.entries()) {
-      if ((this as any)._countdownRunToken !== runToken) return;
-      const id = el.id || `countdown-${idx}`;
-      const program = el.dataset.program;
-      clearIntervalById(id);
-
-      const isArcade = program?.toLowerCase() === "arcade";
-      const rcKey =
-        el.dataset.countdownKey ||
-        (isArcade
-          ? "countdown_deadline_arcade"
-          : "countdown_deadline_facilitator");
-      const rcToggleKey =
-        el.dataset.countdownToggleKey ||
-        (isArcade
-          ? "countdown_enabled_arcade"
-          : "countdown_enabled_facilitator");
-      const fallbackDeadline = getProgramDefaultDeadline(program, rcKey);
-      let deadlineDate = new Date(fallbackDeadline);
-
-      try {
-        const [deadlineStr, enabled] = await Promise.all([
-          firebaseService.getStringParam(rcKey, fallbackDeadline),
-          firebaseService.getBooleanParam(rcToggleKey, true),
-        ]);
-        if ((this as any)._countdownRunToken !== runToken) return;
-        if (!enabled) {
-          el.classList.add("hidden");
-          continue;
-        }
-        el.classList.remove("hidden");
-        const configured = new Date(deadlineStr);
-        if (!Number.isNaN(configured.getTime())) deadlineDate = configured;
-      } catch (error) {
-        console.debug("Using fallback countdown configuration:", error);
-      }
-      if ((this as any)._countdownRunToken !== runToken) return;
-
-      const label = el.querySelector<HTMLElement>(".countdown-deadline-label");
-      if (label && !Number.isNaN(deadlineDate.getTime())) {
-        label.textContent = formatCountdownDeadlineLabel(deadlineDate);
-      }
-
-      if (deadlineDate.getTime() <= Date.now()) {
-        markExpired(el, program);
-        continue;
-      }
-
-      /** Update this instance independently and terminate it on expiry. */
-      const updateFn = (): void => {
-        const diff = deadlineDate.getTime() - Date.now();
-        if (diff <= 0) {
-          markExpired(el, program);
-          clearIntervalById(id);
-          return;
-        }
-        renderCountdownDigits(el, diff);
-      };
-
-      updateFn();
-      if (deadlineDate.getTime() <= Date.now()) continue;
-      clearIntervalById(id);
-      const intervalId = setInterval(updateFn, 1000) as unknown as number;
-      intervals.set(id, intervalId);
+    for (const [index, element] of instances.entries()) {
+      if (this._countdownRunToken !== runToken) return;
+      const id = element.id || `countdown-${index}`;
+      await configureCountdownCard(
+        firebaseService,
+        element,
+        facilitatorDeadline,
+        intervals,
+        id,
+        () => this._countdownRunToken === runToken,
+        markExpired,
+      );
     }
+    if (this._countdownRunToken !== runToken) return;
 
     // A dynamically created Arcade card was not part of the initial node list.
     if (createdArcadeInstance) {

@@ -476,6 +476,15 @@
   "specialPointsLabel": {
     "message": "특별 포인트"
   },
+  "arcadeEstimatedStart": {
+    "message": "Arcade 예상 시작일"
+  },
+  "arcadeNextStart": {
+    "message": "다음 Arcade 시작일"
+  },
+  "arcadeWaiting": {
+    "message": "시즌 확정 대기 중"
+  },
   "arcadeSeasonCountdown": {
     "message": "Arcade 시즌 카운트다운"
   },

@@ -14,6 +14,7 @@ for (const path of [
   "services/facilitatorService",
   "utils/popupSeason",
   "utils/arcadeSeason",
+  "utils/arcadeCountdown",
 ]) {
   modules.set(
     `/${path}`,
