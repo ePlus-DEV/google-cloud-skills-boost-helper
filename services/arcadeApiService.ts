@@ -145,7 +145,7 @@ function syncMilestoneMetadata(
     games: number;
     skills: number;
     basePoints?: number;
-    scoringRules?: NonNullable<ArcadeData['season']>['scoringRules'];
+    scoringRules?: NonNullable<ArcadeData["season"]>["scoringRules"];
   },
 ): void {
   const details = document.querySelector<HTMLElement>(
@@ -158,7 +158,10 @@ function syncMilestoneMetadata(
     Number.isFinite(configuredBasePoints) && configuredBasePoints >= 0
       ? configuredBasePoints
       : normalizeBadgeCount(requirements.games) +
-        calculateSeasonSkillPoints(normalizeBadgeCount(requirements.skills), requirements.scoringRules);
+        calculateSeasonSkillPoints(
+          normalizeBadgeCount(requirements.skills),
+          requirements.scoringRules,
+        );
   const bonusPoints = Number(FACILITATOR_MILESTONE_POINTS[milestone] ?? 0);
   const safeBonusPoints =
     Number.isFinite(bonusPoints) && bonusPoints >= 0 ? bonusPoints : 0;
@@ -189,7 +192,7 @@ function syncMilestoneProgress(
     skills: number;
     labfree: number;
     basePoints?: number;
-    scoringRules?: NonNullable<ArcadeData['season']>['scoringRules'];
+    scoringRules?: NonNullable<ArcadeData["season"]>["scoringRules"];
   },
 ): void {
   const requirementEntries = [
@@ -434,7 +437,12 @@ const ArcadeApiService = {
     if (!applyRules) return data;
 
     try {
-      if (!syncFacilitatorRulesFromApi(data.facilitator, data.season?.scoringRules)) {
+      if (
+        !syncFacilitatorRulesFromApi(
+          data.facilitator,
+          data.season?.scoringRules,
+        )
+      ) {
         resetFacilitatorRulesToFallback();
       }
     } catch (error) {

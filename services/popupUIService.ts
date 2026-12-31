@@ -231,13 +231,16 @@ const PopupUIService = {
       skills: number;
       labfree: number;
       basePoints?: number;
-      scoringRules?: NonNullable<ArcadeData['season']>['scoringRules'];
+      scoringRules?: NonNullable<ArcadeData["season"]>["scoringRules"];
     },
   ): boolean {
     const currentBasePoints =
       (Number(current.games) || 0) +
       (Number(current.trivia) || 0) +
-      calculateSeasonSkillPoints(Number(current.skills), requirements.scoringRules);
+      calculateSeasonSkillPoints(
+        Number(current.skills),
+        requirements.scoringRules,
+      );
     return (
       current.games >= requirements.games &&
       current.trivia >= requirements.trivia &&
@@ -791,9 +794,13 @@ const PopupUIService = {
     // Calculate facilitator bonus points only if:
     // 1. Account has facilitatorProgram enabled (includeFacilitator = true) AND
     // 2. Firebase config allows it globally (facilitatorGloballyEnabled = true)
-    const synced = syncFacilitatorRulesFromApi(data.facilitator, data.season?.scoringRules);
+    const synced = syncFacilitatorRulesFromApi(
+      data.facilitator,
+      data.season?.scoringRules,
+    );
     if (!synced) resetFacilitatorRulesToFallback();
-    const hasSeasonRules = synced || !data.season?.id || data.season.id === "2026";
+    const hasSeasonRules =
+      synced || !data.season?.id || data.season.id === "2026";
     const shouldCalculateBonus =
       hasSeasonRules &&
       includeFacilitator &&
@@ -1354,7 +1361,7 @@ const PopupUIService = {
       skills: number;
       labfree: number;
       basePoints?: number;
-      scoringRules?: NonNullable<ArcadeData['season']>['scoringRules'];
+      scoringRules?: NonNullable<ArcadeData["season"]>["scoringRules"];
     },
   ): {
     binary: number;
@@ -1386,7 +1393,10 @@ const PopupUIService = {
     const currentBasePoints =
       (Number(current.games) || 0) +
       (Number(current.trivia) || 0) +
-      calculateSeasonSkillPoints(Number(current.skills), requirements.scoringRules);
+      calculateSeasonSkillPoints(
+        Number(current.skills),
+        requirements.scoringRules,
+      );
     const basePointsRequired = Number(requirements.basePoints) || 0;
 
     const activeRequirements: boolean[] = [];

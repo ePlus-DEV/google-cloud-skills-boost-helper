@@ -277,8 +277,13 @@ export function calculateSeasonSkillPoints(
 ): number {
   if (!rules) return calculateSkillPairPoints(skills);
   const { skillGroup, skillAward } = rules;
-  if (!Number.isSafeInteger(skillGroup) || skillGroup < 1 ||
-      !Number.isFinite(skillAward) || skillAward < 0 || !Number.isFinite(skills)) {
+  if (
+    !Number.isSafeInteger(skillGroup) ||
+    skillGroup < 1 ||
+    !Number.isFinite(skillAward) ||
+    skillAward < 0 ||
+    !Number.isFinite(skills)
+  ) {
     return 0;
   }
   return Math.floor(Math.max(0, skills) / skillGroup) * skillAward;
@@ -322,7 +327,8 @@ function isCompleted(
     current.trivia >= requirements.trivia &&
     current.skills >= requirements.skills &&
     current.labfree >= requirements.labfree &&
-    current.games + current.trivia +
+    current.games +
+      current.trivia +
       calculateSeasonSkillPoints(current.skills, requirements.scoringRules) >=
       (requirements.basePoints ?? 0)
   );

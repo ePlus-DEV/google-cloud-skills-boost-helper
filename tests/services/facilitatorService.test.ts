@@ -22,9 +22,15 @@ describe("calculateSkillPairPoints", () => {
 describe("season-owned Skill Badge rules", () => {
   it("keeps the legacy estimate isolated from other seasons", () => {
     expect(calculateSeasonSkillPoints(5)).toBe(2);
-    expect(calculateSeasonSkillPoints(5, { skillGroup: 3, skillAward: 4 })).toBe(4);
-    expect(calculateSeasonSkillPoints(5, { skillGroup: 1, skillAward: 0.5 })).toBe(2.5);
-    expect(calculateSeasonSkillPoints(5, { skillGroup: 0, skillAward: 1 })).toBe(0);
+    expect(
+      calculateSeasonSkillPoints(5, { skillGroup: 3, skillAward: 4 }),
+    ).toBe(4);
+    expect(
+      calculateSeasonSkillPoints(5, { skillGroup: 1, skillAward: 0.5 }),
+    ).toBe(2.5);
+    expect(
+      calculateSeasonSkillPoints(5, { skillGroup: 0, skillAward: 1 }),
+    ).toBe(0);
     expect(calculateSeasonSkillPoints(5)).toBe(2);
   });
 });
