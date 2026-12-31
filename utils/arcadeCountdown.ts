@@ -38,15 +38,20 @@ export function hubSeasonDeadline(registry: unknown): string | null {
   return Number.isFinite(Date.parse(deadline)) ? deadline : null;
 }
 
-/** Hub publishes a civil date, not UTC. Resolve midnight in the season's zone. */
+/**
+ * Resolve the published civil date at midnight in the season's zone.
+ * @param day - ISO civil date (YYYY-MM-DD).
+ * @param zone - UTC offset or IANA timezone.
+ * @returns Absolute ISO timestamp, or null for an invalid date or zone.
+ */
 function seasonMidnight(day: string, zone: string): string | null {
   if (!/^\d{4}-\d\d-\d\d$/.test(day) || !zone) return null;
-  const stamp = day + "T00:00:00";
-  const utc = Date.parse(stamp + "Z");
+  const stamp = `${day}T00:00:00`;
+  const utc = Date.parse(`${stamp}Z`);
   if (!Number.isFinite(utc) || new Date(utc).toISOString().slice(0, 10) !== day)
     return null;
   if (/^[+-](?:0\d|1[0-3]):[0-5]\d$|^[+-]14:00$/.test(zone))
-    return stamp + zone;
+    return `${stamp}${zone}`;
 
   try {
     const format = new Intl.DateTimeFormat("en-GB", {
@@ -59,7 +64,7 @@ function seasonMidnight(day: string, zone: string): string | null {
       const label = format
         .formatToParts(instant)
         .find((part) => part.type === "timeZoneName")?.value;
-      const candidate = stamp + (label === "GMT" ? "Z" : label?.slice(3));
+      const candidate = `${stamp}${label === "GMT" ? "Z" : label?.slice(3)}`;
       const next = Date.parse(candidate);
       if (next === instant) return candidate;
       instant = next;
@@ -96,7 +101,11 @@ export type ResolvedDeadline = {
   source: DeadlineSource;
 };
 
-/** Require an absolute ISO timestamp, so server and browser timezones agree. */
+/**
+ * Require an absolute ISO timestamp, so server and browser timezones agree.
+ * @param value - Candidate deadline.
+ * @returns Valid timestamp or null.
+ */
 export function validatedDeadline(
   value: string | null | undefined,
 ): string | null {
@@ -109,7 +118,7 @@ export function validatedDeadline(
     return null;
   }
   const date = candidate.slice(0, 10);
-  if (new Date(date + "T00:00:00Z").toISOString().slice(0, 10) !== date)
+  if (new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date)
     return null;
   return Number.isFinite(Date.parse(candidate)) ? candidate : null;
 }

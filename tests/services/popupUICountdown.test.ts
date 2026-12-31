@@ -105,6 +105,32 @@ describe("PopupUIService countdown", () => {
     }
   });
 
+  it("ignores a stale countdown response when a newer refresh owns the card", async () => {
+    document.body.innerHTML =
+      '<div id="active" class="countdown-instance" data-program="facilitator"><span class="countdown-seconds"></span></div>';
+    let resolveOlder!: (deadline: string) => void;
+    const olderResponse = new Promise<string>((resolve) => {
+      resolveOlder = resolve;
+    });
+    const olderStarted = new Promise<void>((resolve) => {
+      remoteConfig.getStringParam.mockImplementationOnce(() => {
+        resolve();
+        return olderResponse;
+      });
+    });
+    remoteConfig.getStringParam.mockResolvedValueOnce("2026-10-30T00:00:10.000Z");
+    const older = PopupUIService.startFacilitatorCountdown();
+    await olderStarted;
+    await PopupUIService.startFacilitatorCountdown();
+    expect(document.querySelector(".countdown-seconds")?.textContent).toBe("10");
+    resolveOlder("2026-10-30T00:00:01.000Z");
+    await older;
+    expect(document.querySelector(".countdown-seconds")?.textContent).toBe("10");
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(document.querySelector(".countdown-seconds")?.textContent).toBe("09");
+  });
+
   it("creates only one Arcade card after Facilitator expires", async () => {
     document.body.innerHTML = [
       '<section id="milestones-section"></section>',
