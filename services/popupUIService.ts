@@ -6,6 +6,7 @@ import {
   FACILITATOR_MILESTONE_POINTS as SHARED_FACI_POINTS,
   syncFacilitatorRulesFromApi,
   calculateSeasonSkillPoints,
+  type SkillScoringRules,
   resetFacilitatorRulesToFallback,
   calculateFacilitatorBonus,
   calculateMilestoneBonusBreakdown,
@@ -231,7 +232,7 @@ const PopupUIService = {
       skills: number;
       labfree: number;
       basePoints?: number;
-      scoringRules?: NonNullable<ArcadeData["season"]>["scoringRules"];
+      scoringRules?: SkillScoringRules;
     },
   ): boolean {
     const currentBasePoints =
@@ -1361,7 +1362,7 @@ const PopupUIService = {
       skills: number;
       labfree: number;
       basePoints?: number;
-      scoringRules?: NonNullable<ArcadeData["season"]>["scoringRules"];
+      scoringRules?: SkillScoringRules;
     },
   ): {
     binary: number;

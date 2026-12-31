@@ -4,6 +4,7 @@ import {
   FACILITATOR_MILESTONE_POINTS,
   FACILITATOR_MILESTONE_REQUIREMENTS,
   calculateSeasonSkillPoints,
+  type SkillScoringRules,
   resetFacilitatorRulesToFallback,
   syncFacilitatorRulesFromApi,
 } from "./facilitatorService";
@@ -145,7 +146,7 @@ function syncMilestoneMetadata(
     games: number;
     skills: number;
     basePoints?: number;
-    scoringRules?: NonNullable<ArcadeData["season"]>["scoringRules"];
+    scoringRules?: SkillScoringRules;
   },
 ): void {
   const details = document.querySelector<HTMLElement>(
@@ -192,7 +193,7 @@ function syncMilestoneProgress(
     skills: number;
     labfree: number;
     basePoints?: number;
-    scoringRules?: NonNullable<ArcadeData["season"]>["scoringRules"];
+    scoringRules?: SkillScoringRules;
   },
 ): void {
   const requirementEntries = [
