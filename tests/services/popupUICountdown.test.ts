@@ -118,17 +118,25 @@ describe("PopupUIService countdown", () => {
         return olderResponse;
       });
     });
-    remoteConfig.getStringParam.mockResolvedValueOnce("2026-10-30T00:00:10.000Z");
+    remoteConfig.getStringParam.mockResolvedValueOnce(
+      "2026-10-30T00:00:10.000Z",
+    );
     const older = PopupUIService.startFacilitatorCountdown();
     await olderStarted;
     await PopupUIService.startFacilitatorCountdown();
-    expect(document.querySelector(".countdown-seconds")?.textContent).toBe("10");
+    expect(document.querySelector(".countdown-seconds")?.textContent).toBe(
+      "10",
+    );
     resolveOlder("2026-10-30T00:00:01.000Z");
     await older;
-    expect(document.querySelector(".countdown-seconds")?.textContent).toBe("10");
+    expect(document.querySelector(".countdown-seconds")?.textContent).toBe(
+      "10",
+    );
     expect(vi.getTimerCount()).toBe(1);
     await vi.advanceTimersByTimeAsync(1000);
-    expect(document.querySelector(".countdown-seconds")?.textContent).toBe("09");
+    expect(document.querySelector(".countdown-seconds")?.textContent).toBe(
+      "09",
+    );
   });
 
   it("creates only one Arcade card after Facilitator expires", async () => {
