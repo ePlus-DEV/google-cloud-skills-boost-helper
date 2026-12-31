@@ -63,7 +63,11 @@ describe("PopupUIService countdown", () => {
       '<span class="countdown-minutes"></span><span class="countdown-seconds"></span>',
       "</div>",
     ].join("");
-    remoteConfig.getStringParam.mockResolvedValue("2026-10-30T00:00:03.000Z");
+    remoteConfig.getStringParam.mockImplementation((key) =>
+      Promise.resolve(
+        key === "countdown_start_arcade" ? "" : "2026-10-30T00:00:03.000Z",
+      ),
+    );
 
     await PopupUIService.startFacilitatorCountdown();
 
@@ -78,11 +82,11 @@ describe("PopupUIService countdown", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("keeps the known GMT+5:30 cutoff without inventing a new season", async () => {
+  it("shows a display-only estimate after the cutoff and waits at IST midnight", async () => {
     vi.stubEnv("WXT_COUNTDOWN_DEADLINE_ARCADE", "");
     try {
       document.body.innerHTML =
-        '<div class="countdown-instance" data-program="arcade"><span class="countdown-days"></span></div>';
+        '<div class="countdown-instance" data-program="arcade"><span data-i18n="arcadeSeasonCountdown"></span><span class="countdown-days"></span></div>';
       vi.setSystemTime(new Date("2026-12-25T18:30:00Z"));
 
       await PopupUIService.startFacilitatorCountdown();
@@ -91,10 +95,48 @@ describe("PopupUIService countdown", () => {
         "countdown_deadline_arcade",
         "2026-12-25T23:59:59+05:30",
       );
-      expect(document.body.textContent).toContain("arcadeDeadlinePassed");
+      expect(document.body.textContent).toContain("arcadeEstimatedStart");
+      vi.setSystemTime(new Date("2027-01-04T18:29:59Z"));
+      vi.advanceTimersByTime(1000);
+      expect(document.body.textContent).toContain("arcadeWaiting");
+      expect(vi.getTimerCount()).toBe(0);
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  it("ignores a stale countdown response when a newer refresh owns the card", async () => {
+    document.body.innerHTML =
+      '<div id="active" class="countdown-instance" data-program="facilitator"><span class="countdown-seconds"></span></div>';
+    let resolveOlder!: (deadline: string) => void;
+    const olderResponse = new Promise<string>((resolve) => {
+      resolveOlder = resolve;
+    });
+    const olderStarted = new Promise<void>((resolve) => {
+      remoteConfig.getStringParam.mockImplementationOnce(() => {
+        resolve();
+        return olderResponse;
+      });
+    });
+    remoteConfig.getStringParam.mockResolvedValueOnce(
+      "2026-10-30T00:00:10.000Z",
+    );
+    const older = PopupUIService.startFacilitatorCountdown();
+    await olderStarted;
+    await PopupUIService.startFacilitatorCountdown();
+    expect(document.querySelector(".countdown-seconds")?.textContent).toBe(
+      "10",
+    );
+    resolveOlder("2026-10-30T00:00:01.000Z");
+    await older;
+    expect(document.querySelector(".countdown-seconds")?.textContent).toBe(
+      "10",
+    );
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(document.querySelector(".countdown-seconds")?.textContent).toBe(
+      "09",
+    );
   });
 
   it("creates only one Arcade card after Facilitator expires", async () => {
@@ -128,4 +170,41 @@ describe("PopupUIService countdown", () => {
       document.querySelectorAll('.countdown-instance[data-program="arcade"]'),
     ).toHaveLength(1);
   });
+});
+
+it("prefers a visible Hub schedule over Firebase and falls back to remote before the estimate", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2027-01-01T18:30:00Z"));
+  vi.stubEnv("WXT_ARCADE_POINT_URL", "https://example.test/api/v3/arcade");
+  const scheduled = {
+    visible: true,
+    status: "scheduled",
+    queryEnabled: false,
+    startsAt: "2027-01-08",
+    timezone: "+05:30",
+  };
+  const fetchRegistry = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ seasons: [scheduled] }))
+    .mockRejectedValue(new Error("offline"));
+  vi.stubGlobal("fetch", fetchRegistry);
+  remoteConfig.getStringParam.mockImplementation((key, fallback) =>
+    Promise.resolve(
+      key === "countdown_start_arcade" ? "2027-01-07T00:00:00+05:30" : fallback,
+    ),
+  );
+  document.body.innerHTML =
+    '<div class="countdown-instance" data-program="arcade"><span data-i18n="arcadeSeasonCountdown"></span><span class="countdown-days"></span></div>';
+  try {
+    await PopupUIService.startFacilitatorCountdown();
+    expect(document.body.textContent).toContain("arcadeNextStart06");
+    await PopupUIService.startFacilitatorCountdown();
+    expect(document.body.textContent).toContain("arcadeNextStart05");
+  } finally {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    document.body.innerHTML = "";
+  }
 });

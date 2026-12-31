@@ -147,14 +147,23 @@ const OptionsService = {
     const safeNickname = nickname ? escapeHtmlContent(nickname) : "";
     const arcadePoints = account.arcadeData?.arcadePoints?.totalPoints || 0;
     // Hydrate API-provided milestone rules before scoring so Options cards match the popup.
-    if (!syncFacilitatorRulesFromApi(account.arcadeData?.facilitator)) {
+    const synced = syncFacilitatorRulesFromApi(
+      account.arcadeData?.facilitator,
+      account.arcadeData?.season?.scoringRules,
+    );
+    const season = account.arcadeData?.season?.id;
+    if (!synced) {
       resetFacilitatorRulesToFallback();
     }
     // If facilitator program is enabled, compute facilitator bonus and add to total
     const facilitatorBonus =
       account.facilitatorProgram &&
+      (synced || !season || season === "2026") &&
       account.arcadeData?.facilitator?.bonusIncludedInTotal !== true
-        ? calculateFacilitatorBonus(account.arcadeData?.faciCounts)
+        ? calculateFacilitatorBonus(
+            account.arcadeData?.faciCounts,
+            account.arcadeData?.facilitator,
+          )
         : 0;
     const finalPoints = (arcadePoints || 0) + (facilitatorBonus || 0);
     const activeLabel = escapeHtmlContent(

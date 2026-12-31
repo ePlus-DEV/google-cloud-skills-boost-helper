@@ -476,6 +476,15 @@
   "specialPointsLabel": {
     "message": "Special Points"
   },
+  "arcadeEstimatedStart": {
+    "message": "Estimated Arcade start"
+  },
+  "arcadeNextStart": {
+    "message": "Next Arcade start"
+  },
+  "arcadeWaiting": {
+    "message": "Waiting for season confirmation"
+  },
   "arcadeSeasonCountdown": {
     "message": "Arcade Season Countdown"
   },

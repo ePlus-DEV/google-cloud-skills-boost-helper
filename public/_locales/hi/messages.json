@@ -476,6 +476,15 @@
   "specialPointsLabel": {
     "message": "विशेष पॉइंट"
   },
+  "arcadeEstimatedStart": {
+    "message": "Arcade की अनुमानित शुरुआत"
+  },
+  "arcadeNextStart": {
+    "message": "Arcade की अगली शुरुआत"
+  },
+  "arcadeWaiting": {
+    "message": "सीज़न की पुष्टि की प्रतीक्षा है"
+  },
   "arcadeSeasonCountdown": {
     "message": "Arcade सीज़न काउंटडाउन"
   },

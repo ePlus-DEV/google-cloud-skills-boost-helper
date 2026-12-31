@@ -51,15 +51,18 @@ function calculateToolbarScore(
   participating: boolean,
 ): number {
   const base = data.arcadePoints?.totalPoints ?? data.totalArcadePoints ?? 0;
-  const synced = syncFacilitatorRulesFromApi(data.facilitator);
+  const synced = syncFacilitatorRulesFromApi(
+    data.facilitator,
+    data.season?.scoringRules,
+  );
   if (!synced) resetFacilitatorRulesToFallback();
   const eligible = synced || !data.season?.id || data.season.id === "2026";
   const bonus =
     participating &&
     eligible &&
     data.facilitator?.bonusIncludedInTotal !== true &&
-    data.faciCounts
-      ? calculateFacilitatorBonus(data.faciCounts)
+    (data.faciCounts || data.facilitator)
+      ? calculateFacilitatorBonus(data.faciCounts, data.facilitator)
       : 0;
   return (Number(base) || 0) + (Number(bonus) || 0);
 }

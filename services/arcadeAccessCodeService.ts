@@ -12,6 +12,7 @@ export const ARCADE_CRAWLER_SOURCE =
 const CACHE_KEY = "arcadeAccessCodesCrawlerV1";
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const FALLBACK_TTL_MS = 12 * 60 * 60 * 1000;
+const FORCE_REFRESH_THROTTLE_MS = 60 * 1000;
 const REQUEST_TIMEOUT_MS = 8_000;
 const MAX_PAYLOAD_SIZE = 200_000;
 
@@ -21,7 +22,16 @@ export type ArcadeCodeSuggestion = ArcadeAccessCodeMatch & {
   sourceUrl: string;
 };
 
+/**
+ * Options controlling whether a lookup may bypass the fresh-cache window.
+ */
+export type ArcadeAccessCodeLookupOptions = {
+  /** Refetch the public snapshot even when the cache is still fresh. */
+  forceRefresh?: boolean;
+};
+
 let inFlight: Promise<CachedGames> | null = null;
+let lastForcedFetchAt: number | null = null;
 
 /**
  * Validate a saved public snapshot and its offline freshness window.
@@ -176,30 +186,66 @@ function suggestion(
 }
 
 /**
+ * Start or join the single in-flight crawler refresh shared by all lookups.
+ *
+ * @param now - Fetch timestamp stored alongside a newly fetched snapshot.
+ * @returns The shared refresh promise.
+ */
+function refreshCrawlerSnapshot(now: number): Promise<CachedGames> {
+  if (!inFlight) {
+    inFlight = refreshCrawler(now).finally(() => {
+      inFlight = null;
+    });
+  }
+  return inFlight;
+}
+
+/**
  * Resolve an Arcade Access Code using fresh data or bounded offline fallback.
- * Concurrent network requests share one in-flight refresh.
+ * Concurrent network requests share one in-flight refresh. A forced refresh
+ * bypasses the fresh-cache window (for example when the Join dialog opens on a
+ * page loaded before the code was published) but forced network fetches are
+ * throttled so repeated clicks cannot hammer the public crawler host.
  *
  * @param gameId - Exact numeric game ID from the Google Skills page.
+ * @param options - Lookup options; `forceRefresh` refetches despite fresh cache.
  * @returns A matching active code or null when none can be trusted.
  */
 export async function lookupArcadeAccessCode(
   gameId: string,
+  options: ArcadeAccessCodeLookupOptions = {},
 ): Promise<ArcadeCodeSuggestion | null> {
   if (!/^[0-9]{1,12}$/.test(gameId)) return null;
+  const forceRefresh = options.forceRefresh === true;
   const now = Date.now();
   const cache = await readCache(now);
 
-  if (cache && now - cache.fetchedAt < CACHE_TTL_MS) {
+  if (cache && !forceRefresh && now - cache.fetchedAt < CACHE_TTL_MS) {
     return suggestion(cache, gameId, now, false);
   }
 
+  if (
+    forceRefresh &&
+    !inFlight &&
+    lastForcedFetchAt !== null &&
+    now - lastForcedFetchAt < FORCE_REFRESH_THROTTLE_MS
+  ) {
+    // Inside the forced-fetch throttle window: serve the bounded cache (or
+    // nothing) instead of issuing another network request.
+    return cache ? suggestion(cache, gameId, now, true) : null;
+  }
+
+  if (forceRefresh && !inFlight) {
+    lastForcedFetchAt = now;
+  }
+
   try {
-    if (!inFlight) {
-      inFlight = refreshCrawler(now).finally(() => {
-        inFlight = null;
-      });
-    }
-    return suggestion(await inFlight, gameId, Date.now(), false);
+    return suggestion(
+      await refreshCrawlerSnapshot(now),
+      gameId,
+      Date.now(),
+      false,
+    );
   } catch {
     // A previously fetched public snapshot is safe to use only while the
     // exact game remains active and its deadline has not passed.

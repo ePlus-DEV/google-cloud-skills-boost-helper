@@ -52,6 +52,8 @@ export default defineContentScript({
     let fillButton: HTMLButtonElement | null = null;
     let scanTimeout: number | undefined;
     let lookupSequence = 0;
+    let lookupInFlightGameId: string | null = null;
+    let lastForcedLookupAt = 0;
     const retryTimers = new Set<number>();
     const attempted = new WeakSet<HTMLInputElement>();
 
@@ -133,17 +135,23 @@ export default defineContentScript({
 
     /**
      * Request an exact crawler suggestion for the specified game ID.
+     * Concurrent requests for the same game are deduplicated.
      *
      * @param targetGameId - Numeric Google Skills game identifier.
+     * @param forceRefresh - Bypass the background fresh-cache window when true.
      */
     async function lookupSuggestionForGame(
       targetGameId: string,
+      forceRefresh = false,
     ): Promise<void> {
+      if (lookupInFlightGameId === targetGameId) return;
+      lookupInFlightGameId = targetGameId;
       const sequence = ++lookupSequence;
       try {
         const reply: unknown = await browser.runtime.sendMessage({
           type: "arcadeAccessCodeLookup",
           gameId: targetGameId,
+          forceRefresh,
         });
         if (sequence !== lookupSequence || currentGameId !== targetGameId) {
           return;
@@ -175,7 +183,24 @@ export default defineContentScript({
         scheduleScan(0);
       } catch {
         // Do not interfere with the official page when the crawler is unavailable.
+      } finally {
+        if (lookupInFlightGameId === targetGameId) {
+          lookupInFlightGameId = null;
+        }
       }
+    }
+
+    /**
+     * Force one throttled crawler re-lookup when no code is currently active,
+     * covering pages opened before the code was published or after a failed
+     * initial fetch. The background service applies its own longer throttle.
+     */
+    function requestForcedLookupWhenCodeMissing(): void {
+      if (!currentGameId || activeCode()) return;
+      const now = Date.now();
+      if (now - lastForcedLookupAt < 15_000) return;
+      lastForcedLookupAt = now;
+      lookupSuggestionForGame(currentGameId, true).catch(() => undefined);
     }
 
     /**
@@ -230,9 +255,13 @@ export default defineContentScript({
       scanTimeout = window.setTimeout(scanForAccessCodeField, delay);
     }
 
-    /** Retry a bounded set of scans after the Google Join dialog is opened. */
+    /**
+     * React to a possible Join-dialog opening: re-lookup when no code is
+     * active yet, and retry a bounded set of scans while the dialog mounts.
+     */
     const onClick = () => {
-      if (!activeCode()) return;
+      if (!currentGameId) return;
+      requestForcedLookupWhenCodeMissing();
       // The Join modal may mount asynchronously or replace a previously
       // rendered input. Retry a small, bounded number of times, even if an
       // earlier dialog's field was already found.
@@ -273,6 +302,7 @@ export default defineContentScript({
         currentGameId = nextGameId;
         crawler = null;
         urlCode = fragmentCode;
+        lastForcedLookupAt = 0;
         lookupSequence++;
         if (currentGameId) {
           lookupSuggestionForGame(currentGameId).catch(() => undefined);

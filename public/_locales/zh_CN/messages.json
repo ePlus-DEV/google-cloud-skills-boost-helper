@@ -476,6 +476,15 @@
   "specialPointsLabel": {
     "message": "特殊积分"
   },
+  "arcadeEstimatedStart": {
+    "message": "Arcade 预计开始时间"
+  },
+  "arcadeNextStart": {
+    "message": "下季 Arcade 开始时间"
+  },
+  "arcadeWaiting": {
+    "message": "等待赛季确认"
+  },
   "arcadeSeasonCountdown": {
     "message": "Arcade 赛季倒计时"
   },
