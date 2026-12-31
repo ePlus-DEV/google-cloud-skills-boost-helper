@@ -147,7 +147,10 @@ const OptionsService = {
     const safeNickname = nickname ? escapeHtmlContent(nickname) : "";
     const arcadePoints = account.arcadeData?.arcadePoints?.totalPoints || 0;
     // Hydrate API-provided milestone rules before scoring so Options cards match the popup.
-    const synced = syncFacilitatorRulesFromApi(account.arcadeData?.facilitator);
+    const synced = syncFacilitatorRulesFromApi(
+      account.arcadeData?.facilitator,
+      account.arcadeData?.season?.scoringRules,
+    );
     const season = account.arcadeData?.season?.id;
     if (!synced) {
       resetFacilitatorRulesToFallback();

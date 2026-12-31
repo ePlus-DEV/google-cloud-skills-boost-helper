@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   getMilestoneNumber,
   calculateSkillPairPoints,
+  calculateSeasonSkillPoints,
   calculateFacilitatorBonus,
   calculateMilestoneBonusBreakdown,
   FACILITATOR_MILESTONE_REQUIREMENTS,
@@ -15,6 +16,22 @@ describe("calculateSkillPairPoints", () => {
     expect([0, 1, 2, 3, 99, 100].map(calculateSkillPairPoints)).toEqual([
       0, 0, 1, 1, 49, 50,
     ]);
+  });
+});
+
+describe("season-owned Skill Badge rules", () => {
+  it("keeps the legacy estimate isolated from other seasons", () => {
+    expect(calculateSeasonSkillPoints(5)).toBe(2);
+    expect(
+      calculateSeasonSkillPoints(5, { skillGroup: 3, skillAward: 4 }),
+    ).toBe(4);
+    expect(
+      calculateSeasonSkillPoints(5, { skillGroup: 1, skillAward: 0.5 }),
+    ).toBe(2.5);
+    expect(
+      calculateSeasonSkillPoints(5, { skillGroup: 0, skillAward: 1 }),
+    ).toBe(0);
+    expect(calculateSeasonSkillPoints(5)).toBe(2);
   });
 });
 

@@ -36,7 +36,10 @@ export type FacilitatorApiMetadata = {
   milestones?: FacilitatorMilestoneRule[];
 };
 
+export type SkillScoringRules = { skillGroup: number; skillAward: number };
+
 export type MilestoneRequirements = {
+  scoringRules?: SkillScoringRules;
   games: number;
   trivia: number;
   skills: number;
@@ -103,9 +106,13 @@ export function resetFacilitatorRulesToFallback(): void {
  * a valid API ruleset was applied. Invalid/missing metadata leaves the latest
  * known/fallback rules untouched; API consumers should explicitly reset to the
  * fallback when a response does not contain a valid ruleset.
+ * @param facilitator - Current API program.
+ * @param scoringRules - Rules from the same season response.
+ * @returns Whether valid milestone requirements were installed.
  */
 export function syncFacilitatorRulesFromApi(
   facilitator: FacilitatorApiMetadata | null | undefined,
+  scoringRules?: SkillScoringRules,
 ): boolean {
   if (
     !Array.isArray(facilitator?.milestones) ||
@@ -139,6 +146,7 @@ export function syncFacilitatorRulesFromApi(
     }
 
     nextRequirements[key] = {
+      ...(scoringRules ? { scoringRules } : {}),
       games,
       trivia: 0,
       skills,
@@ -258,6 +266,30 @@ export function calculateMilestoneBonusBreakdown(
 }
 
 /**
+ * Calculate local progress only. Server totals remain authoritative.
+ * @param skills - Number of eligible awards in this program.
+ * @param rules - Group size and award supplied by the selected season.
+ * @returns Completed group points, or the legacy pair estimate for older responses.
+ */
+export function calculateSeasonSkillPoints(
+  skills: number,
+  rules?: SkillScoringRules,
+): number {
+  if (!rules) return calculateSkillPairPoints(skills);
+  const { skillGroup, skillAward } = rules;
+  if (
+    !Number.isSafeInteger(skillGroup) ||
+    skillGroup < 1 ||
+    !Number.isFinite(skillAward) ||
+    skillAward < 0 ||
+    !Number.isFinite(skills)
+  ) {
+    return 0;
+  }
+  return Math.floor(Math.max(0, skills) / skillGroup) * skillAward;
+}
+
+/**
  * Count full Skill Badge pairs for local Arcade progress.
  * @param skills - Completed Skill Badges from Facilitator counts.
  * @returns Whole points earned from pairs.
@@ -280,7 +312,6 @@ function normalizeCounts(faciCounts: FacilitatorCounts) {
     trivia,
     skills,
     labfree,
-    basePoints: games + trivia + calculateSkillPairPoints(skills),
   };
 }
 
@@ -296,7 +327,10 @@ function isCompleted(
     current.trivia >= requirements.trivia &&
     current.skills >= requirements.skills &&
     current.labfree >= requirements.labfree &&
-    current.basePoints >= (requirements.basePoints ?? 0)
+    current.games +
+      current.trivia +
+      calculateSeasonSkillPoints(current.skills, requirements.scoringRules) >=
+      (requirements.basePoints ?? 0)
   );
 }
 
