@@ -812,3 +812,7 @@ The DEV timeline labels gaps as ended and keeps the prior score until the next s
 ## Popup rollover safety
 
 The Hub owns the cutoff and timezone. Popup refresh checks its default after receiving the score, without comparing the device clock. Concurrent popup requests use a generation counter and a serialized write queue. Only matching, verified snapshots can restore the popup. A missing or inconsistent registry prevents new score writes and cache display until retry. History flags only control the link panel. A failed Remote Config fetch hides history without blocking scoring. Toolbar calculations preserve zero and skip legacy bonus rules for split seasons without valid rule metadata.
+
+### Season scoring metadata
+
+Hub owns first-completion checks and profile totals. Local Facilitator progress uses season.scoringRules.skillGroup and skillAward from the same response as the milestone requirements. Older responses retain the 2026 pair estimate. Switching accounts or seasons restores the matching rules before rendering.

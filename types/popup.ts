@@ -52,6 +52,7 @@ export interface FacilitatorApiMetadata {
 
 /** Server-owned scoring season metadata; absent in previously cached responses. */
 export interface ArcadeSeasonMetadata {
+  scoringRules?: { firstOnly: boolean; skillGroup: number; skillAward: number };
   id: string;
   name: string;
   startsAt: string;
