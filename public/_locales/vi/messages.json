@@ -476,6 +476,15 @@
   "specialPointsLabel": {
     "message": "Điểm đặc biệt"
   },
+  "arcadeEstimatedStart": {
+    "message": "Arcade dự kiến bắt đầu"
+  },
+  "arcadeNextStart": {
+    "message": "Mùa Arcade tiếp theo"
+  },
+  "arcadeWaiting": {
+    "message": "Đang chờ xác nhận mùa mới"
+  },
   "arcadeSeasonCountdown": {
     "message": "Đếm ngược mùa Arcade"
   },

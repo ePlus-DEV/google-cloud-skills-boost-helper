@@ -1,3 +1,9 @@
+import {
+  arcadeTarget,
+  scheduledStarts,
+  hubSeasonDeadline,
+  validatedDeadline,
+} from "../utils/arcadeCountdown";
 import { seasonTiers } from "../utils/popupSeason";
 import type { ArcadeData, Milestone, UIUpdateData } from "../types";
 import { LEGACY_ARCADE_DEADLINE } from "../utils/arcadeSeason";
@@ -10,6 +16,7 @@ import {
   calculateMilestoneBonusBreakdown,
 } from "./facilitatorService";
 
+const templates = new WeakMap<HTMLElement, Node[]>();
 const _numberFormat = new Intl.NumberFormat(navigator.language);
 
 /**
@@ -1810,6 +1817,8 @@ Details:
       el: HTMLElement,
       program: string | undefined,
     ): void => {
+      if (program === "arcade" && !templates.has(el))
+        templates.set(el, Array.from(el.childNodes));
       renderCountdownDigits(el, 0);
       el.innerHTML = renderEndedState(program);
       if (program?.toLowerCase() !== "facilitator") return;
@@ -1858,6 +1867,8 @@ Details:
           : "countdown_enabled_facilitator");
       const fallbackDeadline = getProgramDefaultDeadline(program, rcKey);
       let deadlineDate = new Date(fallbackDeadline);
+      let upcoming = false;
+      let remoteEnd: string | null = null;
 
       try {
         const [deadlineStr, enabled] = await Promise.all([
@@ -1870,12 +1881,67 @@ Details:
           continue;
         }
         el.classList.remove("hidden");
+        remoteEnd = validatedDeadline(deadlineStr);
         const configured = new Date(deadlineStr);
         if (!Number.isNaN(configured.getTime())) deadlineDate = configured;
       } catch (error) {
         console.debug("Using fallback countdown configuration:", error);
       }
       if ((this as any)._countdownRunToken !== runToken) return;
+
+      if (isArcade) {
+        const [registry, start] = await Promise.all([
+          import("../utils/arcadeSeasonStorage")
+            .then((m) => m.fetchArcadeRegistry())
+            .catch(() => null),
+          firebaseService
+            .getStringParam("countdown_start_arcade", "")
+            .catch(() => ""),
+        ]);
+        if ((this as any)._countdownRunToken !== runToken) return;
+        const entries = (registry as { seasons?: unknown } | null)?.seasons;
+        const end = validatedDeadline(hubSeasonDeadline(registry));
+        const target = arcadeTarget(
+          {
+            deadline: remoteEnd ?? validatedDeadline(fallbackDeadline),
+            source:
+              remoteEnd && remoteEnd !== fallbackDeadline
+                ? "remote"
+                : import.meta.env.WXT_COUNTDOWN_DEADLINE_ARCADE
+                  ? "env"
+                  : "season-fallback",
+          },
+          {
+            deadline: end ?? validatedDeadline(fallbackDeadline),
+            source: "hub",
+            starts: Array.isArray(entries) ? scheduledStarts(entries) : [],
+          },
+          start,
+          Date.now(),
+        );
+        if (!target.deadline) {
+          markExpired(el, program);
+          continue;
+        }
+        deadlineDate = new Date(target.deadline);
+        upcoming = !!target.upcoming;
+        // Restore the original digits when an expired card is refreshed in place.
+        if (!templates.has(el)) templates.set(el, Array.from(el.childNodes));
+        el.replaceChildren(
+          ...(templates.get(el) ?? []).map((node) => node.cloneNode(true)),
+        );
+        const heading = el.querySelector<HTMLElement>(
+          "[data-i18n=arcadeSeasonCountdown]",
+        );
+        if (heading && upcoming) {
+          const key =
+            target.source === "estimate"
+              ? "arcadeEstimatedStart"
+              : "arcadeNextStart";
+          heading.dataset.i18n = key;
+          heading.textContent = getMessage(key);
+        }
+      }
 
       const label = el.querySelector<HTMLElement>(".countdown-deadline-label");
       if (label && !Number.isNaN(deadlineDate.getTime())) {
@@ -1891,7 +1957,8 @@ Details:
       const updateFn = (): void => {
         const diff = deadlineDate.getTime() - Date.now();
         if (diff <= 0) {
-          markExpired(el, program);
+          if (upcoming) el.textContent = getMessage("arcadeWaiting");
+          else markExpired(el, program);
           clearIntervalById(id);
           return;
         }

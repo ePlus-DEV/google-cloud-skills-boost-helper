@@ -476,6 +476,15 @@
   "specialPointsLabel": {
     "message": "Специальные очки"
   },
+  "arcadeEstimatedStart": {
+    "message": "Ожидаемый старт Arcade"
+  },
+  "arcadeNextStart": {
+    "message": "Следующий старт Arcade"
+  },
+  "arcadeWaiting": {
+    "message": "Ожидание подтверждения сезона"
+  },
   "arcadeSeasonCountdown": {
     "message": "Обратный отсчет сезона Arcade"
   },

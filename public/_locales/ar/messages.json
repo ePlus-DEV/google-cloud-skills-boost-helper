@@ -476,6 +476,15 @@
   "specialPointsLabel": {
     "message": "نقاط خاصة"
   },
+  "arcadeEstimatedStart": {
+    "message": "بداية Arcade المتوقعة"
+  },
+  "arcadeNextStart": {
+    "message": "بداية Arcade التالية"
+  },
+  "arcadeWaiting": {
+    "message": "بانتظار تأكيد الموسم"
+  },
   "arcadeSeasonCountdown": {
     "message": "العد التنازلي لموسم Arcade"
   },

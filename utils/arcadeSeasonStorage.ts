@@ -89,30 +89,7 @@ export async function saveArcadeSeasonSnapshot(
 export async function getQueryableArcadeSeasons(): Promise<
   ArcadeSeasonOption[]
 > {
-  const configured = String(import.meta.env.WXT_ARCADE_POINT_URL || "").trim();
-  if (!configured) return [];
-  let url: URL;
-  try {
-    url = new URL(configured);
-  } catch {
-    return [];
-  }
-  if (
-    ![
-      "/api/arcade",
-      "/api/arcade/",
-      "/api/v3/arcade",
-      "/api/v3/arcade/",
-    ].includes(url.pathname)
-  )
-    return [];
-  url.pathname = "/api/arcade/seasons";
-  const response = await fetch(url.toString(), {
-    cache: "no-store",
-    signal: AbortSignal.timeout(4000),
-  });
-  if (!response.ok) throw new Error("Hub season registry unavailable");
-  const raw: unknown = await response.json();
+  const raw = await fetchArcadeRegistry();
   if (
     !raw ||
     typeof raw !== "object" ||
@@ -141,4 +118,32 @@ export async function getQueryableArcadeSeasons(): Promise<
     .map((item) => ({ ...item, isDefault: item.id === defaultId }));
   if (defaultId && !options.some((item) => item.isDefault)) return [];
   return options;
+}
+
+/** Read the unfiltered public registry, including non-queryable scheduled starts. */
+export async function fetchArcadeRegistry(): Promise<unknown> {
+  const configured = String(import.meta.env.WXT_ARCADE_POINT_URL || "").trim();
+  if (!configured) return [];
+  let url: URL;
+  try {
+    url = new URL(configured);
+  } catch {
+    return [];
+  }
+  if (
+    ![
+      "/api/arcade",
+      "/api/arcade/",
+      "/api/v3/arcade",
+      "/api/v3/arcade/",
+    ].includes(url.pathname)
+  )
+    return [];
+  url.pathname = "/api/arcade/seasons";
+  const response = await fetch(url.toString(), {
+    cache: "no-store",
+    signal: AbortSignal.timeout(4000),
+  });
+  if (!response.ok) throw new Error("Hub season registry unavailable");
+  return response.json();
 }

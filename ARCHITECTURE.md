@@ -220,6 +220,7 @@ Current behavior:
 Firebase Remote Config currently supports runtime-configurable values such as:
 
 - Arcade countdown deadline
+- Arcade launch override (`countdown_start_arcade`, an absolute ISO timestamp). The popup uses visible scheduled starts from the Hub first, then this override, then a future end deadline. During the 2026 gap it can display the same temporary January 5 estimate as the web calculator. Expiry never selects a scoring season, writes a snapshot or opens earning.
 - Facilitator countdown deadline
 - countdown enabled/disabled state
 - Arcade milestone configuration

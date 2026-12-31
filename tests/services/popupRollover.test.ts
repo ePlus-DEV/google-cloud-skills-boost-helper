@@ -68,7 +68,9 @@ afterEach(() => {
   Popup.registry = null;
 });
 
-it("one popup follows 2026 → gap → S1 → gap → S2 without leaking scores, tiers or bonuses", async () => {
+it.each([110,120])("with %i base points one popup follows 2026 → gap → S1 → gap → S2 without leaking scores, tiers or bonuses", async (base) => {
+  hub.history.mockResolvedValue(true);
+  await fakeBrowser.storage.local.clear();
   vi.spyOn(fakeBrowser.i18n, "getMessage").mockReturnValue("");
   vi.stubEnv("WXT_ARCADE_POINT_URL", "https://example.test/api/v3/arcade");
   const html = readFileSync("entrypoints/popup/index.html", "utf8");
@@ -132,7 +134,7 @@ it("one popup follows 2026 → gap → S1 → gap → S2 without leaking scores,
    */
   const result = (i: number) => ({
     season: seasons()[i],
-    arcadePoints: { totalPoints: [110, 31, 0][i] },
+    arcadePoints: { totalPoints: [base, 31, 0][i] },
     faciCounts: { bonusMilestonePoints: 10 },
     badges: [],
     userDetails: { userName: "A" },
@@ -142,13 +144,20 @@ it("one popup follows 2026 → gap → S1 → gap → S2 without leaking scores,
   await Popup.initializeSeasonStatus();
   expect(await selectedArcadeSeason()).toBe("");
   await Popup.refreshData();
-  expect(readPopupText("arcade-points")).toBe("120");
+  expect(readPopupText("arcade-points")).toBe(String(base + 10));
   expect(readPopupText("current-level")).toContain("Legacy league");
   expect(panel.hidden).toBe(true);
   gap = true;
   await Popup.refreshData();
-  expect(readPopupText("arcade-points")).toBe("120");
+  expect(readPopupText("arcade-points")).toBe(String(base + 10));
   expect(panel.hidden).toBe(true);
+  // A stale response from another season cannot overwrite the confirmed total.
+  const saved = hub.save.mock.calls.length;
+  hub.score.mockResolvedValueOnce({ ...result(1), arcadePoints: {totalPoints:114} });
+  await Popup.refreshData();
+  expect(hub.save).toHaveBeenCalledTimes(saved);
+  expect((await loadArcadeSeasonSnapshot(url, "2026"))?.arcadePoints?.totalPoints).toBe(base);
+  expect(readPopupText("arcade-points")).toBe(String(base + 10));
   const calls = legacy.mock.calls.length;
   index = 1;
   gap = false;
@@ -181,7 +190,7 @@ it("one popup follows 2026 → gap → S1 → gap → S2 without leaking scores,
   expect(hub.score.mock.calls.at(-1)?.[1]).toBeUndefined();
   for (const [i, id] of ids.entries()) {
     const snapshot = await loadArcadeSeasonSnapshot(url, id);
-    expect(snapshot?.arcadePoints?.totalPoints).toBe([110, 31, 0][i]);
+    expect(snapshot?.arcadePoints?.totalPoints).toBe([base, 31, 0][i]);
     expect(await loadArcadeSeasonSnapshot(`${url}-B`, id)).toBeNull();
   }
   hub.history.mockResolvedValue(false);

@@ -476,6 +476,15 @@
   "specialPointsLabel": {
     "message": "特別ポイント"
   },
+  "arcadeEstimatedStart": {
+    "message": "Arcade 開始予定"
+  },
+  "arcadeNextStart": {
+    "message": "次の Arcade 開始日"
+  },
+  "arcadeWaiting": {
+    "message": "シーズンの確定待ち"
+  },
   "arcadeSeasonCountdown": {
     "message": "Arcade シーズンカウントダウン"
   },
